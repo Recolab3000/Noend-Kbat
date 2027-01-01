@@ -185,13 +185,18 @@ textarea{user-select:text}
   #game-shell.touch-layout .action-grid { grid-template-columns: repeat(4, 50px); grid-auto-rows: 46px; gap: 6px; }
   #game-shell.touch-layout .t-btn { font-size: 11px; border-radius: 12px; }
 
-  /* V111: bố cục phím ảo tự do và chế độ sửa vị trí */
-  #game-shell.touch-free { position: relative; }
-  #game-shell.touch-layout #touch-controls.free { position: absolute; inset: 0; min-height: 0; background: none; border-top: none; pointer-events: none; padding: 0; align-items: stretch; justify-content: flex-start; }
-  #touch-controls.free .tc-group { position: absolute; pointer-events: auto; }
-  #touch-controls.editing .tc-group { outline: 2px dashed #facc15; outline-offset: 4px; border-radius: 12px; cursor: move; background: rgba(250,204,21,.06); }
-  #touch-controls .edit-done { display: none; }
-  #touch-controls.editing .edit-done { display: block; position: absolute; top: 6px; right: 6px; z-index: 3; pointer-events: auto; font: bold 13px 'Courier New', monospace; padding: 6px 12px; background: #facc15; color: #0b0d16; border: 2px solid #0b0d16; border-radius: 8px; cursor: pointer; }
+  /* V112: phím ảo cố định theo màn hình; khi sửa nằm lớp trên cùng, khóa sau khi xác nhận */
+  #touch-controls.free { position: fixed !important; inset: 0 !important; z-index: 30 !important; background: none !important; border: none !important; min-height: 0 !important; padding: 0 !important; pointer-events: none !important; }
+  #touch-controls.free .tc-group { position: fixed !important; pointer-events: auto; margin: 0; }
+  #touch-controls.free.editing { z-index: 9000 !important; background: rgba(0, 0, 0, .4) !important; pointer-events: auto !important; }
+  #touch-controls.free.editing .tc-group { outline: 2px dashed #facc15; outline-offset: 4px; border-radius: 12px; cursor: move; background: rgba(250, 204, 21, .14); }
+  #touch-controls .grp-tag { display: none; }
+  #touch-controls.free.editing .grp-tag { display: block; position: absolute; top: -24px; left: 0; font: bold 11px 'Courier New', monospace; background: #facc15; color: #0b0d16; padding: 2px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none; }
+  #touch-controls .edit-bar { display: none; }
+  #touch-controls.free.editing .edit-bar { display: flex; position: fixed; top: 10px; left: 50%; transform: translateX(-50%); gap: 10px; z-index: 3; pointer-events: auto; }
+  #touch-controls .edit-bar button { font: bold 13px 'Courier New', monospace; padding: 8px 14px; border: 2px solid #0b0d16; border-radius: 8px; cursor: pointer; color: #0b0d16; }
+  #btn-edit-ok { background: #22c55e; }
+  #btn-edit-cancel { background: #f87171; }
   /* V26: nút tròn 2x2, joystick 8 hướng, bố cục tách khỏi hình game */
   #touch-controls { --btn: 56px; --op: .85; }
   #touch-controls .t-btn, #joy { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; opacity: var(--op); }
@@ -295,15 +300,15 @@ textarea{user-select:text}
 
   <!-- PHÍM CẢM ỨNG ĐIỆN THOẠI (V26: D-pad hoặc joystick 8 hướng + 4 nút tròn 2x2) -->
   <div id="touch-controls" class="hidden">
-      <button class="edit-done" id="btn-edit-done">XONG</button>
-    <div class="tc-group tc-left" data-grp="left">
+      <div class="edit-bar"><button id="btn-edit-ok">✔ XÁC NHẬN VỊ TRÍ</button><button id="btn-edit-cancel">HỦY</button></div>
+    <div class="tc-group tc-left" data-grp="left"><span class="grp-tag">CỤM TRÁI</span>
       <div class="touch-cluster dpad-grid">
         <div></div><button class="t-btn" data-key="KeyW">▲</button><div></div>
         <button class="t-btn" data-key="KeyA">◀</button><button class="t-btn" data-key="KeyS">▼</button><button class="t-btn" data-key="KeyD">▶</button>
       </div>
       <div id="joy" class="touch-cluster"><div class="joy-ring"></div><div class="joy-knob" id="joy-knob"></div></div>
     </div>
-    <div class="tc-group tc-right" data-grp="right">
+    <div class="tc-group tc-right" data-grp="right"><span class="grp-tag">CỤM PHẢI</span>
       <div class="ext-row">
         <button class="t-btn ext brawl-only" data-key="Space">NHẢY</button><button class="t-btn ext brawl-only" data-key="KeyE">NHẶT</button><button class="t-btn ext brawl-only" data-key="KeyQ">DÙNG</button><button class="t-btn ext adv-only" data-key="KeyL">KHIÊN</button><button class="t-btn ext adv-only" data-key="KeyO">BẮN</button>
       </div>
@@ -2126,7 +2131,19 @@ const LANE_VL = new Set(['darwin', 'watt', 'joule', 'coulomb', 'faraday', 'carve
       solid3d([[-5, -55], [0, -69], [5, -55]], '#cbd5e1', '#ffffff', '#475569');
       solid3d([[-2.5, -22], [2.5, -22], [3.5, -12], [-3.5, -12]], '#dc2626', '#fca5a5', '#7f1d1d');
     }
-    else if (e.key === 'whip') outlined(() => { ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(30, 36, 50, 8); ctx.quadraticCurveTo(60, -4, 56, 20); });
+    else if (e.key === 'whip') {
+      solid3d([[-2.8, 0], [2.8, 0], [2.8, -12], [-2.8, -12]], '#7c2d12', '#c2410c', '#431407');
+      ctx.fillStyle = '#fde68a'; ctx.fillRect(-3.4, -12, 6.8, 2);
+      const P0 = [0, -12], P1 = [30, 34], P2 = [54, 2], N = 16, L = [], R = [];
+      const bez = t => [(1 - t) * (1 - t) * P0[0] + 2 * (1 - t) * t * P1[0] + t * t * P2[0], (1 - t) * (1 - t) * P0[1] + 2 * (1 - t) * t * P1[1] + t * t * P2[1]];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, [x, y] = bez(t), [x2, y2] = bez(Math.min(1, t + 0.02));
+        const dx = x2 - x, dy = y2 - y, len = Math.max(1e-3, Math.hypot(dx, dy)), nx = -dy / len, ny = dx / len, w = 4.4 * (1 - t) + 0.5;
+        L.push([x + nx * w, y + ny * w]); R.push([x - nx * w, y - ny * w]);
+      }
+      solid3d(L.concat(R.reverse()), '#a16207', '#fef08a', '#422006');
+      ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(54, 2, 3.2, 0, 6.283); ctx.fill(); ctx.stroke();
+    }
     else if (e.key === 'hammer') {
       solid3d([[-2, 0], [2, 0], [2, -30], [-2, -30]], '#92400e', '#d97706', '#451a03');
       solid3d([[-10, -41], [10, -41], [10, -26], [-10, -26]], '#94a3b8', '#f8fafc', '#334155');
@@ -2141,8 +2158,19 @@ const LANE_VL = new Set(['darwin', 'watt', 'joule', 'coulomb', 'faraday', 'carve
       ctx.fillStyle = '#fde047'; ctx.fillRect(17, -12, 2, 2);
     }
     else if (e.key === 'shuriken') outlined(() => { ctx.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 3 : 9, a = i * Math.PI / 4; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); });
-    else if (e.key === 'boots') outlined(() => { ctx.beginPath(); ctx.moveTo(-6, -14); ctx.lineTo(4, -14); ctx.lineTo(4, 0); ctx.lineTo(14, 4); ctx.lineTo(14, 9); ctx.lineTo(-6, 9); ctx.closePath(); });
-    else if (e.key === 'armor') outlined(() => { ctx.beginPath(); ctx.moveTo(-10, -12); ctx.lineTo(10, -12); ctx.lineTo(10, 0); ctx.quadraticCurveTo(10, 10, 0, 14); ctx.quadraticCurveTo(-10, 10, -10, 0); ctx.closePath(); });
+    else if (e.key === 'boots') {
+      solid3d([[-6, -14], [4, -14], [4, 0], [14, 4], [14, 9], [-6, 9]], '#4ade80', '#dcfce7', '#14532d');
+      solid3d([[-7, 9], [15, 9], [15, 13], [-7, 13]], '#1f2937', '#4b5563', '#000000');
+      ctx.strokeStyle = '#f0fdf4'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-3, -9); ctx.lineTo(1, -6); ctx.moveTo(-3, -5); ctx.lineTo(1, -2); ctx.stroke();
+      ctx.strokeStyle = '#86efac'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-12, -4); ctx.lineTo(-18, -4); ctx.moveTo(-12, 1); ctx.lineTo(-20, 1); ctx.stroke();
+    }
+    else if (e.key === 'armor') {
+      solid3d([[-10, -12], [10, -12], [10, 0], [0, 15], [-10, 0]], '#facc15', '#fef9c3', '#92400e');
+      solid3d([[-16, -15], [-7, -17], [-5, -9], [-17, -7]], '#cbd5e1', '#ffffff', '#475569');
+      solid3d([[16, -15], [7, -17], [5, -9], [17, -7]], '#cbd5e1', '#ffffff', '#475569');
+      ctx.fillStyle = '#92400e'; ctx.fillRect(-0.9, -9, 1.8, 20);
+      ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(2.5, -2); ctx.lineTo(0, 2); ctx.lineTo(-2.5, -2); ctx.closePath(); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.stroke();
+    }
     ctx.restore();
     ctx.save(); ctx.font = 'bold 11px Courier New'; ctx.textAlign = 'center';
     ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.strokeText(extDesc(e), f.x, f.y - 178);
@@ -3030,12 +3058,12 @@ let pickBuf = 0; // bộ đệm yêu cầu nhặt (bấm S hoặc E trong 10 khu
   joy.addEventListener('pointercancel', joyEnd);
   joy.addEventListener('lostpointercapture', joyEnd);
   window.addEventListener('blur', () => { ptrBtn.clear(); joyCodes = new Set(); refreshTouchKeys(); });
-  // V111: vị trí tự do cho 2 cụm nút (trái: D-PAD/JOY, phải: hành động), lưu theo tỷ lệ khung hình
+  // V112: vị trí cụm nút theo tỷ lệ màn hình (position: fixed): ổn định, không phụ thuộc khung game
+  const DEFAULT_POS = { left: { x: 0.02, y: 0.66 }, right: { x: 0.6, y: 0.66 } };
+  let editSnap = null, dragG = null;
   function TGROUPS() { return Array.from(touchHud.querySelectorAll('.tc-group')); }
   function applyFreePos() {
-    const on = !!CFG.pos;
-    touchHud.classList.toggle('free', on);
-    document.getElementById('game-shell').classList.toggle('touch-free', on);
+    touchHud.classList.toggle('free', !!CFG.pos);
     TGROUPS().forEach(g => {
       const p = CFG.pos && CFG.pos[g.dataset.grp];
       g.style.left = p ? (p.x * 100) + '%' : '';
@@ -3044,38 +3072,39 @@ let pickBuf = 0; // bộ đệm yêu cầu nhặt (bấm S hoặc E trong 10 khu
   }
   function startTouchEdit() {
     document.getElementById('screen-ctrl').classList.add('hidden');
-    if (!CFG.pos) {
-      const sr = document.getElementById('game-shell').getBoundingClientRect();
-      CFG.pos = {};
-      TGROUPS().forEach(g => { const r = g.getBoundingClientRect(); CFG.pos[g.dataset.grp] = { x: (r.left - sr.left) / sr.width, y: (r.top - sr.top) / sr.height }; });
-    }
+    editSnap = CFG.pos ? JSON.parse(JSON.stringify(CFG.pos)) : null;
+    if (!CFG.pos) CFG.pos = JSON.parse(JSON.stringify(DEFAULT_POS));
     touchEdit = true; touchHud.classList.add('editing');
     applyFreePos(); syncTouchControls(); layoutShell();
   }
-  function endTouchEdit() {
-    touchEdit = false; touchHud.classList.remove('editing');
-    saveCfg(); syncTouchControls(); layoutShell();
+  function confirmTouchEdit() {            // khóa vị trí mới
+    touchEdit = false; editSnap = null; touchHud.classList.remove('editing');
+    saveCfg(); applyFreePos(); syncTouchControls(); layoutShell();
   }
-  let dragG = null;
+  function cancelTouchEdit() {             // quay về vị trí trước khi sửa
+    CFG.pos = editSnap; touchEdit = false; editSnap = null; touchHud.classList.remove('editing');
+    saveCfg(); applyFreePos(); syncTouchControls(); layoutShell();
+  }
   TGROUPS().forEach(g => {
     g.addEventListener('pointerdown', e => {
       if (!touchEdit) return;
       e.preventDefault(); g.setPointerCapture(e.pointerId);
       const gr = g.getBoundingClientRect();
-      dragG = { g, id: e.pointerId, ox: e.clientX - gr.left, oy: e.clientY - gr.top };
+      dragG = { id: e.pointerId, key: g.dataset.grp, g, ox: e.clientX - gr.left, oy: e.clientY - gr.top };
     });
     g.addEventListener('pointermove', e => {
       if (!dragG || dragG.id !== e.pointerId) return;
-      const sr = document.getElementById('game-shell').getBoundingClientRect(), gr = g.getBoundingClientRect();
-      let x = (e.clientX - dragG.ox - sr.left) / sr.width, y = (e.clientY - dragG.oy - sr.top) / sr.height;
-      x = Math.max(0, Math.min(x, 1 - gr.width / sr.width)); y = Math.max(0, Math.min(y, 1 - gr.height / sr.height));
-      CFG.pos[g.dataset.grp] = { x, y }; applyFreePos();
+      const vw = window.innerWidth, vh = window.innerHeight, gr = dragG.g.getBoundingClientRect();
+      let x = (e.clientX - dragG.ox) / vw, y = (e.clientY - dragG.oy) / vh;
+      x = Math.max(0, Math.min(x, 1 - gr.width / vw)); y = Math.max(0, Math.min(y, 1 - gr.height / vh));
+      CFG.pos[dragG.key] = { x, y }; applyFreePos();
     });
-    const endDrag = e => { if (dragG && dragG.id === e.pointerId) { dragG = null; saveCfg(); } };
+    const endDrag = e => { if (dragG && dragG.id === e.pointerId) dragG = null; };
     g.addEventListener('pointerup', endDrag); g.addEventListener('pointercancel', endDrag);
   });
   document.getElementById('btn-touch-edit').onclick = startTouchEdit;
-  document.getElementById('btn-edit-done').onclick = endTouchEdit;
+  document.getElementById('btn-edit-ok').onclick = confirmTouchEdit;
+  document.getElementById('btn-edit-cancel').onclick = cancelTouchEdit;
   document.getElementById('btn-touch-reset').onclick = () => { CFG.pos = null; saveCfg(); applyCfg(); layoutShell(); };
   document.getElementById('cfg-bscale').oninput = e => { CFG.btnScale = +e.target.value; saveCfg(); applyCfg(); layoutShell(); };
   document.getElementById('cfg-gap').oninput = e => { CFG.gap = +e.target.value; saveCfg(); applyCfg(); };
@@ -3952,6 +3981,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
       else if (type === 'lever') {
         // Đòn bẩy: nâng đối thủ bằng đòn bẩy, hất lên không và gây sát thương
         spawnFx(opp.x, GROUND_Y - 12, this.skin.accent, 16); quake(10, 9);
+        spFx.push({ type: 'lever_fx', src: { x: opp.x, y: GROUND_Y }, dst: null, dir, c: this.skin.accent, age: 0, life: 50 });
         if (Math.abs(this.x - opp.x) < 220) {
           this.hitTarget(opp, d(24), dir * 3, 'ĐÒN BẨY!');
           opp.vy = -16; opp.vx = dir * 4;
@@ -9237,16 +9267,60 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
           g.restore();
         }
       },
-      zuck_meta(e, g) {
-        const p = P(e), tx = e.dst ? e.dst.x : e.src.x + e.dir * 200;
+      zuck_meta(e, g) {          // Metaverse: khối 3D anime rơi về một cổng ảo, rồi vỡ thành mảnh pixel
+        const p = P(e), tx = e.dst ? e.dst.x : e.src.x + e.dir * 200, cy = e.src.y - 40;
+        const cube = (x, y, sz, col) => {
+          const h = sz / 2;
+          g.fillStyle = col; g.strokeStyle = '#0b0d16'; g.lineWidth = 2;
+          g.beginPath(); g.moveTo(x - h, y - h + 4); g.lineTo(x + h - 3, y - h + 4); g.lineTo(x + h - 3, y + h); g.lineTo(x - h, y + h); g.closePath(); g.fill(); g.stroke();
+          g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.moveTo(x - h, y - h + 4); g.lineTo(x - h + 4, y - h); g.lineTo(x + h, y - h); g.lineTo(x + h - 3, y - h + 4); g.closePath(); g.fill(); g.stroke();
+          g.fillStyle = 'rgba(15,23,42,.4)'; g.fillRect(x + h - 7, y - h + 4, 7, sz - 4);
+        };
+        g.save();
+        const ring = 26 + p * 48;
+        g.globalAlpha = Math.max(0, 0.9 - p * 0.8); g.strokeStyle = '#38bdf8'; g.lineWidth = 3;
+        g.beginPath(); g.ellipse(tx, cy + 26, ring, ring * 0.32, 0, 0, 6.283); g.stroke();
+        g.strokeStyle = '#a78bfa'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(tx, cy + 26, ring * 0.7, ring * 0.22, 0, 0, 6.283); g.stroke();
         for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
-          const x = tx - 36 + i * 24, y = e.src.y - 40 + j * 18 + p * (30 + j * 10);
-          g.globalAlpha = Math.max(0, 1 - p * 0.8);
-          g.fillStyle = H.lit(g, x - 9, y - 9, x + 9, y + 9, '#38bdf8'); g.strokeStyle = '#0b0d16'; g.lineWidth = 1.5;
-          g.fillRect(x - 9, y - 9, 18, 18); g.strokeRect(x - 9, y - 9, 18, 18);
-          g.fillStyle = 'rgba(224,242,254,0.6)'; g.fillRect(x - 9, y - 9, 18, 4);
+          const x = tx - 36 + i * 24 + Math.sin(p * 6 + i) * 3 * p;
+          const y = cy - 30 + j * 22 + p * (40 + j * 12);
+          const sz = 18 * (1 - Math.max(0, p - 0.7) * 2.4);
+          g.globalAlpha = Math.max(0, 1 - Math.max(0, p - 0.75) * 4);
+          if (sz > 1) cube(x, y, sz, (i + j) % 2 ? '#38bdf8' : '#818cf8');
         }
-        g.globalAlpha = 1;
+        if (p > 0.7) for (let k = 0; k < 10; k++) {
+          const a = k * 2.4 + p * 3, r = (p - 0.7) * 150;
+          g.globalAlpha = Math.max(0, 1 - (p - 0.7) * 3);
+          g.fillStyle = k % 2 ? '#e0f2fe' : '#a78bfa';
+          g.fillRect(tx + Math.cos(a) * r - 2, cy + 20 + Math.sin(a) * r * 0.4 - 2, 4, 4);
+        }
+        g.restore();
+      },
+      lever_fx(e, g) {           // Đòn bẩy Acsimet: thanh vàng nâng lên trên điểm tựa, vệt nổ sáng và chữ đập
+        const p = P(e), x = e.src.x, y = e.src.y, rise = Math.sin(Math.min(1, p * 1.6) * Math.PI / 2);
+        g.save();
+        g.fillStyle = '#0b0d16';
+        g.beginPath(); g.moveTo(x - 22, y + 2); g.lineTo(x + 22, y + 2); g.lineTo(x, y - 24); g.closePath(); g.fill();
+        g.translate(x, y - 20); g.rotate(-0.42 * rise * e.dir);
+        const L = 150;
+        g.fillStyle = '#0b0d16'; g.fillRect(-L / 2 - 2, -7, L + 4, 14);
+        const bar = g.createLinearGradient(0, -7, 0, 7); bar.addColorStop(0, '#fef08a'); bar.addColorStop(0.5, '#f59e0b'); bar.addColorStop(1, '#78350f');
+        g.fillStyle = bar; g.fillRect(-L / 2, -6, L, 12);
+        g.fillStyle = '#fffbeb'; g.fillRect(-L / 2 + 6, -5, L - 12, 2);
+        g.fillStyle = '#7c2d12'; for (let k = -2; k <= 2; k++) g.fillRect(k * 26 - 1, -6, 2, 12);
+        g.fillStyle = '#94a3b8'; g.strokeStyle = '#0b0d16'; g.lineWidth = 2;
+        g.beginPath(); g.arc(-L / 2, 0, 9, 0, 6.283); g.fill(); g.stroke();
+        g.fillStyle = e.c || '#fde047'; g.beginPath(); g.arc(-L / 2, 0, 4, 0, 6.283); g.fill();
+        g.restore();
+        if (p > 0.35 && p < 0.8) {
+          const k = (p - 0.35) / 0.45;
+          g.save(); g.globalAlpha = 1 - k; g.strokeStyle = '#fef08a'; g.lineWidth = 3;
+          for (let i = 0; i < 10; i++) { const a = -Math.PI + i * Math.PI / 9; g.beginPath(); g.moveTo(x + Math.cos(a) * (20 + k * 30), y - 20 + Math.sin(a) * (14 + k * 26)); g.lineTo(x + Math.cos(a) * (34 + k * 56), y - 20 + Math.sin(a) * (26 + k * 60)); g.stroke(); }
+          g.restore();
+        }
+        g.save(); g.globalAlpha = Math.max(0, 1 - p * 1.3); g.fillStyle = '#fde047'; g.strokeStyle = '#0b0d16'; g.lineWidth = 3;
+        g.font = 'bold 18px Courier New'; g.textAlign = 'center'; g.strokeText('ĐÒN BẨY!', x, y - 120 - p * 20); g.fillText('ĐÒN BẨY!', x, y - 120 - p * 20);
+        g.restore();
       },
       new_gravity(e, g) {
         const p = P(e), tx = e.dst ? e.dst.x : e.src.x + e.dir * 200, gy = e.src.y;
