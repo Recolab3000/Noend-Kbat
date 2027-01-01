@@ -452,7 +452,8 @@ textarea{user-select:text}
       <div class="cfg-row"><span>ĐỔI TAY (NÚT SANG TRÁI)</span><div class="seg" data-k="lefty"><button data-v="0">KHÔNG</button><button data-v="1">CÓ</button></div></div>
       <div class="cfg-row"><span>ĐỘ MỜ NÚT</span><input type="range" id="cfg-op" min="30" max="100" step="5"></div>
       <div class="cfg-row"><span>PHÓNG TO NÚT</span><input type="range" id="cfg-bscale" min="70" max="150" step="5"><b id="cfg-bscale-val" style="min-width:44px;text-align:right">100%</b></div>
-      <div class="cfg-row"><span>KHOẢNG CÁCH NÚT</span><input type="range" id="cfg-gap" min="0" max="24" step="1"><b id="cfg-gap-val" style="min-width:44px;text-align:right">8px</b></div>
+      <div class="cfg-row"><span>TỐC ĐỘ GAME</span><div class="seg" data-k="speed"><button data-v="0.5">0.5×</button><button data-v="0.75">0.75×</button><button data-v="1">1×</button><button data-v="1.25">1.25×</button><button data-v="1.5">1.5×</button></div></div>
+      <div class="cfg-row"><span>KHOẢNG CÁCH NÚT</span><input type="range" id="cfg-gap" min="0" max="40" step="1"><b id="cfg-gap-val" style="min-width:44px;text-align:right">8px</b></div>
       <div class="cfg-row"><span>VỊ TRÍ NÚT</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sq-btn" id="btn-touch-edit" style="width:auto;padding:0 8px;font-size:11px">✥ SỬA VỊ TRÍ</button><button class="sq-btn" id="btn-touch-reset" style="width:auto;padding:0 8px;font-size:11px">ĐẶT LẠI</button></div></div>
       <div style="font-size:11px;color:#94a3b8;line-height:1.5;margin:4px 0 8px">Sửa vị trí: bấm SỬA VỊ TRÍ, kéo cụm nút (khung nét đứt) đến chỗ bạn muốn, rồi bấm XONG. Cụm nút có thể đặt bất kỳ đâu trên khung hình.</div>
       </div>
@@ -2860,7 +2861,7 @@ let pickBuf = 0; // bộ đệm yêu cầu nhặt (bấm S hoặc E trong 10 khu
   }
   // ===== V26: CẤU HÌNH ĐIỀU KHIỂN, TỰ CĂN KHUNG HÌNH, CHẤT LƯỢNG THEO MÁY =====
   const CFG_KEY = 'science_kombat_ctrl_v26';
-  let CFG = { mode: 'dpad', size: 'M', lefty: 0, opacity: 0.85, uiScale: 1, quality: 'auto', reach: true, dropGap: 10, supply: false, btnScale: 100, gap: 8, pos: null };
+  let CFG = { mode: 'dpad', size: 'M', lefty: 0, opacity: 0.85, uiScale: 1, quality: 'auto', reach: true, dropGap: 10, supply: false, btnScale: 100, gap: 8, pos: null, speed: 1 };
   try { Object.assign(CFG, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (e) {}
   const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); } catch (e) {} };
   const PERF_PROFILES = {
@@ -4005,6 +4006,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
       const isMelee = MELEE_LABELS.has(label), bal = spBalance(this.data);
       dmg = Math.round(dmg * (isMelee ? weaponDmg(this.data, this.skinIdx) * bal.mul : 1));
       dmg = extDmg(this, label, dmg, target);
+      if (MELEE_LABELS.has(label)) { if (MUSIC_TEAM.has(this.data.id)) dropNote(this, target); else if (ART_TEAM.has(this.data.id)) dropPaint(this, target); }
       { const skS = this.data.skins[this.skinIdx];
         if (skS && skS.saber && (this.moveType === 'punch' || this.moveType === 'kick')) {
           const now = Date.now();
@@ -7158,6 +7160,124 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
   }
   // ===== V24: VŨ KHÍ CẦM ĐÚNG TAY, TĂNG TẦM & SÁT THƯƠNG, HIỆU ỨNG RIÊNG =====
   const MELEE_LABELS = new Set(['ĐẤM!', 'ĐÁ MẠNH!', 'COMBO x3!', 'ULTI!']);
+  // V114: đặc điểm đội nhạc (nốt nhạc gây thêm sát thương) và đội họa (màu vẽ gây choáng)
+  const MUSIC_TEAM = new Set(['bach', 'mozart', 'beethoven', 'vivaldi', 'chopin', 'liszt', 'tchaikovsky', 'schubert', 'handel', 'debussy']);
+  const ART_TEAM = new Set(['davinci', 'picasso']);
+  function dropNote(owner, target) {
+    projectiles.push({ owner, x: target.x + (Math.random() - 0.5) * 120, y: -40, vx: 0, vy: 6, r: 11, dmg: 6, color: '#f472b6', text: '♪', life: 240, note: true });
+  }
+  function dropPaint(owner, target) {
+    projectiles.push({ owner, x: target.x + (Math.random() - 0.5) * 120, y: -40, vx: 0, vy: 6, r: 12, dmg: 4, color: '#e879f9', text: '●', life: 240, stun: 50, paint: true });
+  }
+  // Bảo tàng tranh nổi tiếng: xuất hiện định kỳ khi có họa sĩ trong trận
+  const MUSEUM = [
+    { name: 'MONA LISA', school: 'PHỤC HƯNG · DA VINCI', key: 'mona', col: '#a16207', fx: 'heal' },
+    { name: 'BỮA TỐI CUỐI', school: 'PHỤC HƯNG · DA VINCI', key: 'supper', col: '#7c2d12', fx: 'stun' },
+    { name: 'NGƯỜI VITRUVIUS', school: 'PHỤC HƯNG · DA VINCI', key: 'vitru', col: '#92400e', fx: 'heal' },
+    { name: 'GUERNICA', school: 'LẬP THỂ · PICASSO', key: 'guer', col: '#57534e', fx: 'hit' },
+    { name: 'CÔ GÁI AVIGNON', school: 'LẬP THỂ · PICASSO', key: 'avig', col: '#9a3412', fx: 'hit' },
+    { name: 'ĐÊM SAO', school: 'HẬU ẤN TƯỢNG · VAN GOGH', key: 'stars', col: '#1e3a8a', fx: 'stun' }
+  ];
+  let museumT = 1500, museumItem = null;
+  function museumTick() {
+    if (!museumItem) {
+      if (!(ART_TEAM.has(p1.data.id) || ART_TEAM.has(p2.data.id))) return;
+      if (--museumT > 0) return;
+      museumT = 1500;
+      const m = MUSEUM[Math.floor(Math.random() * MUSEUM.length)];
+      museumItem = Object.assign({}, m, { x: 140 + Math.random() * 700, y: -60, vy: 2.4, life: 600 });
+      addPopup(museumItem.x, 90, 'BẢO TÀNG: ' + m.name, '#e879f9', 16);
+      return;
+    }
+    const it = museumItem;
+    if (it.y < GROUND_Y - 170) it.y += it.vy;
+    it.life--;
+    for (const f of [p1, p2]) {
+      const other = f === p1 ? p2 : p1;
+      if (Math.abs(f.x - it.x) < 50 && Math.abs((f.y - 60) - it.y) < 80) {
+        if (it.fx === 'heal') f.hp = Math.min(f.maxHp, f.hp + 12);
+        if (it.fx === 'stun') other.hurtTimer = Math.max(other.hurtTimer, 90);
+        if (it.fx === 'hit') f.hitTarget(other, 14, 0, 'BẢO TÀNG!');
+        addPopup(f.x, f.y - 150, it.name + '!', it.col, 18);
+        sfx(900, 'triangle', 0.1);
+        museumItem = null; return;
+      }
+    }
+    if (it.life <= 0) museumItem = null;
+  }
+  function drawNote(pr) {
+    const t = arenaAge * 0.08 + pr.x * 0.01;
+    ctx.save(); ctx.translate(pr.x, pr.y); ctx.rotate(Math.sin(t) * 0.35);
+    ctx.beginPath(); ctx.ellipse(1, 9, 7, 3.5, -0.4, 0, 6.283); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
+    const g = ctx.createRadialGradient(-3, 1, 1, 0, 4, 9); g.addColorStop(0, '#fce7f3'); g.addColorStop(0.5, '#f472b6'); g.addColorStop(1, '#831843');
+    ctx.beginPath(); ctx.ellipse(0, 4, 7, 5, -0.4, 0, 6.283); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+    ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(6, 3); ctx.lineTo(6, -16); ctx.stroke();
+    ctx.fillStyle = '#f472b6'; ctx.beginPath(); ctx.moveTo(6, -16); ctx.quadraticCurveTo(17, -12, 12, -3); ctx.quadraticCurveTo(10, -10, 6, -8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.ellipse(-2.5, 1.5, 2, 1.1, -0.4, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+  function drawPaintDrop(pr) {
+    const sq = 1 + Math.sin(arenaAge * 0.2) * 0.08;
+    ctx.save(); ctx.translate(pr.x, pr.y); ctx.scale(1 / sq, sq);
+    ctx.beginPath(); ctx.moveTo(0, -16); ctx.quadraticCurveTo(10, 2, 7, 7); ctx.quadraticCurveTo(0, 12, -7, 7); ctx.quadraticCurveTo(-10, 2, 0, -16); ctx.closePath();
+    const g = ctx.createRadialGradient(-3, 0, 1, 0, 3, 14); g.addColorStop(0, '#fae8ff'); g.addColorStop(0.45, '#e879f9'); g.addColorStop(1, '#581c87');
+    ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.ellipse(-3, 0, 2, 3, -0.3, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+  // V115: tranh theo trường phái, vẽ lại theo phong cách đơn giản anime
+  function paintArt(k, x, y, w, h) {
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    const cx = x + w / 2, cy = y + h / 2, line = (c, lw) => { ctx.strokeStyle = c; ctx.lineWidth = lw; };
+    if (k === 'mona') {
+      const bg = ctx.createLinearGradient(0, y, 0, y + h); bg.addColorStop(0, '#3f3a1e'); bg.addColorStop(1, '#6b5a2c');
+      ctx.fillStyle = bg; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#4d6b4a'; ctx.fillRect(x, y + h * 0.7, w, h * 0.3);
+      ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.moveTo(cx - 12, y + h); ctx.lineTo(cx - 9, y + h * 0.45); ctx.lineTo(cx + 9, y + h * 0.45); ctx.lineTo(cx + 12, y + h); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e7c9a0'; ctx.beginPath(); ctx.ellipse(cx, y + h * 0.3, 6, 8, 0, 0, 6.283); ctx.fill();
+      line('#7c2d12', 1.2); ctx.beginPath(); ctx.arc(cx, y + h * 0.33, 3, 0.15, 1.0); ctx.stroke();
+    } else if (k === 'supper') {
+      ctx.fillStyle = '#5b4636'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#d6c7a1'; ctx.beginPath(); ctx.moveTo(x + 4, cy + 2); ctx.lineTo(x + w - 4, cy + 2); ctx.lineTo(x + w - 10, cy + 10); ctx.lineTo(x + 10, cy + 10); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e9d5b5'; for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(x + 9 + i * 7, cy - 4, 2.6, 0, 6.283); ctx.fill(); }
+    } else if (k === 'vitru') {
+      ctx.fillStyle = '#d8c59a'; ctx.fillRect(x, y, w, h);
+      line('#7c2d12', 1.3); ctx.strokeRect(cx - 12, cy - 12, 24, 24); ctx.beginPath(); ctx.arc(cx, cy, 16, 0, 6.283); ctx.stroke();
+      ctx.fillStyle = '#92400e'; ctx.beginPath(); ctx.arc(cx, cy - 10, 3, 0, 6.283); ctx.fill(); ctx.fillRect(cx - 2, cy - 6, 4, 12);
+    } else if (k === 'guer') {
+      ctx.fillStyle = '#e7e5e4'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#292524';
+      ctx.beginPath(); ctx.moveTo(x + 6, y + h - 6); ctx.lineTo(cx, y + 8); ctx.lineTo(x + w - 6, y + h - 6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#57534e'; ctx.fillRect(cx - 4, y + h * 0.4, 8, 12);
+      ctx.fillStyle = '#fafaf9'; ctx.beginPath(); ctx.arc(x + 14, y + 14, 4, 0, 6.283); ctx.fill();
+    } else if (k === 'avig') {
+      ctx.fillStyle = '#b45309'; ctx.fillRect(x, y, w, h);
+      const cols = ['#fde68a', '#f87171', '#60a5fa', '#292524'];
+      for (let i = 0; i < 4; i++) { ctx.fillStyle = cols[i]; ctx.beginPath(); ctx.moveTo(x + 10 + i * 12, y + h - 4); ctx.lineTo(x + 14 + i * 12, y + 10); ctx.lineTo(x + 20 + i * 12, y + h - 4); ctx.closePath(); ctx.fill(); }
+    } else { // stars: Đêm sao (hậu ấn tượng)
+      const bg = ctx.createLinearGradient(0, y, 0, y + h); bg.addColorStop(0, '#1e3a8a'); bg.addColorStop(1, '#0c4a6e');
+      ctx.fillStyle = bg; ctx.fillRect(x, y, w, h);
+      line('#38bdf8', 2); for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(cx, cy, 8 + i * 8, 4 + i * 4, 0.4 + i * 0.3, 0, 4.6); ctx.stroke(); }
+      ctx.fillStyle = '#fde047'; for (const [sx, sy] of [[x + 10, y + 8], [x + w - 12, y + 10], [x + w - 8, y + h - 10]]) { ctx.beginPath(); ctx.arc(sx, sy, 2, 0, 6.283); ctx.fill(); }
+      ctx.fillStyle = '#14532d'; ctx.beginPath(); ctx.moveTo(x + 8, y + h); ctx.quadraticCurveTo(x + 12, y + h * 0.3, x + 16, y + h); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawMuseum() {
+    if (!museumItem || state !== 'fight') return;
+    const it = museumItem, w = 70, h = 54, x = it.x - w / 2, y = it.y - h / 2;
+    ctx.save(); ctx.lineJoin = 'miter';
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(x + 4, y + 4, w + 12, h + 12);
+    const fg = ctx.createLinearGradient(x - 6, 0, x + w + 6, 0); fg.addColorStop(0, '#fef08a'); fg.addColorStop(0.5, '#ca8a04'); fg.addColorStop(1, '#713f12');
+    ctx.fillStyle = fg; ctx.fillRect(x - 6, y - 6, w + 12, h + 12); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.strokeRect(x - 6, y - 6, w + 12, h + 12);
+    paintArt(it.key, x, y, w, h);
+    ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(x - 6, y - 6); ctx.lineTo(x + 10, y - 6); ctx.lineTo(x - 6, y + 12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fef9c3'; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.font = 'bold 9px Courier New'; ctx.textAlign = 'center';
+    ctx.strokeText(it.name, it.x, y + h + 16); ctx.fillText(it.name, it.x, y + h + 16);
+    ctx.font = '8px Courier New'; ctx.fillStyle = '#e2e8f0'; ctx.fillText(it.school, it.x, y + h + 26);
+    ctx.restore();
+  }
   
   function wpnSpawn(data, skinIdx, x, y, dir, big, hit) {
     const key = wkeyOf(data.id, skinIdx || 0);
@@ -8308,6 +8428,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
 
 
   let last = performance.now();
+  let gameAcc = 0;          // V115: bộ tích lũy tốc độ game (0.5× – 1.5×)
   function loop(now) {
     requestAnimationFrame(loop);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; try { loopBody(now); } catch (err) { console.error('[frame]', err); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; }
@@ -8318,6 +8439,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
     arenaAge++;
     const dt = (now - last) / 1000;
     last = now;
+    const spd = Math.min(2, Math.max(0.25, +CFG.speed || 1)); gameAcc += spd; let gSteps = Math.floor(gameAcc); gameAcc -= gSteps; if (gSteps > 3) gSteps = 3;
     ctx.save();
     if (shake > 0) { shake--; const A = shakeAmp; ctx.translate((Math.random() - 0.5) * A, (Math.random() - 0.5) * A); if (shake === 0) shakeAmp = 10; }
     
@@ -8329,11 +8451,11 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
       if (p1.energy >= 100 && !p1.ultiHint) { p1.ultiHint = true; addPopup(p1.x, p1.y - 170, 'ULTI SẴN SÀNG: ' + seqText(ULTI[p1.data.id].seq), '#facc15', 14); }
       else if (p1.energy < 100) p1.ultiHint = false;
     }
-    if (state === 'puzmenu') { uiFrameStart(); updatePzMenu(); if (state === 'puzmenu') drawPzMenu(); uiFrameEnd(); ctx.restore(); return; }
-    if (state === 'puz') { uiFrameStart(); if (!gPaused) updatePz(); if (state === 'puz') drawPz(); uiFrameEnd(); ctx.restore(); return; }
-    if (state === 'advmap') { uiFrameStart(); updateAvMap(); if (state === 'advmap') drawAvMap(); uiFrameEnd(); ctx.restore(); return; }
-    if (state === 'adv') { uiFrameStart(); if (!isPaused && !gPaused) updateAv(); if (state === 'adv') drawAv(); uiFrameEnd(); ctx.restore(); return; }
-    if (state === 'explore') { uiFrameStart(); if (!isPaused && !gPaused) updateBrawl(); if (state === 'explore') drawBrawl(); uiFrameEnd(); ctx.restore(); return; }
+    if (state === 'puzmenu') { uiFrameStart(); for (let gs = 0; gs < gSteps && state === 'puzmenu'; gs++) updatePzMenu(); if (state === 'puzmenu') drawPzMenu(); uiFrameEnd(); ctx.restore(); return; }
+    if (state === 'puz') { uiFrameStart(); if (!gPaused) for (let gs = 0; gs < gSteps && state === 'puz'; gs++) updatePz(); if (state === 'puz') drawPz(); uiFrameEnd(); ctx.restore(); return; }
+    if (state === 'advmap') { uiFrameStart(); for (let gs = 0; gs < gSteps && state === 'advmap'; gs++) updateAvMap(); if (state === 'advmap') drawAvMap(); uiFrameEnd(); ctx.restore(); return; }
+    if (state === 'adv') { uiFrameStart(); if (!isPaused && !gPaused) for (let gs = 0; gs < gSteps && state === 'adv'; gs++) updateAv(); if (state === 'adv') drawAv(); uiFrameEnd(); ctx.restore(); return; }
+    if (state === 'explore') { uiFrameStart(); if (!isPaused && !gPaused) for (let gs = 0; gs < gSteps && state === 'explore'; gs++) updateBrawl(); if (state === 'explore') drawBrawl(); uiFrameEnd(); ctx.restore(); return; }
     drawArenaCached();
 
   if (state === 'select') drawStagePreviews();
@@ -8342,12 +8464,14 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
 
   if (state === 'fight' && !isPaused && hitStop > 0) hitStop--;
   else if (state === 'fight' && !isPaused && (koT === 0 || koT % 3 === 0)) {
+    for (let gs = 0; gs < gSteps; gs++) {
 
       if (koT === 0) timerAcc += dt;
       if (timerAcc >= 1) { timerAcc = 0; timer = Math.max(0, timer - 1); }
       p1.update(p2, KEYMAP.p1);
       p2.update(p1, KEYMAP.p2);
 
+      museumTick();
       for (let i = projectiles.length - 1; i >= 0; i--) {
         const pr = projectiles[i];
         pr.x += pr.vx; pr.y += pr.vy; pr.life--;
@@ -8365,6 +8489,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
         if (Math.hypot(pr.x - target.x, pr.y - (target.y - 50)) < pr.r + 26) {
           if (pr.ptype) spImpactFx(pr, target);
           if (pr.kunai) spawnFx(pr.x, pr.y, '#facc15', 10);
+          if (pr.stun) { target.hurtTimer = Math.max(target.hurtTimer, pr.stun); addPopup(target.x, target.y - 150, 'CHOÁNG!', '#e879f9', 16); }
           pr.owner.hitTarget(target, pr.dmg, (pr.vx >= 0 ? 1 : -1) * 11, pr.text);
           projectiles.splice(i, 1);
           continue;
@@ -8374,12 +8499,16 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
       if ((p1.hp <= 0 || p2.hp <= 0) && koT === 0) { koT = 75; koWin = p1.hp >= p2.hp; shake = 18; flashT = 8; sfx(90, 'sawtooth', 0.5, 0.22, -40); if (koWin && p2.data.isBoss) { bossWins[p1.data.id] = (bossWins[p1.data.id] || 0) + 1; saveBossWins(); } campMatch(koWin, p2.isAI, p1.data.id); }
       else if (timer <= 0 && koT === 0) finishFight(p1.hp >= p2.hp);
     }
+    }
 
     if (koT > 0 && state === 'fight' && !isPaused && hitStop === 0 && --koT === 0) finishFight(koWin);
     if (p1 && p2 && state !== 'walk') { p1.draw(); p2.draw(); drawHUD(); drawControlPanel(); }
 
     if (projectiles.length > 60) projectiles.splice(0, projectiles.length - 60);
+    drawMuseum();
     projectiles.forEach(pr => {
+      if (pr.note) { drawNote(pr); return; }
+      if (pr.paint) { drawPaintDrop(pr); return; }
       if (pr.kunai) { drawKunai(pr); return; }
       if (drawProjectileV7(pr)) return;
       drawProjectileFx(pr);
