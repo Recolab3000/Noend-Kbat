@@ -441,6 +441,10 @@ textarea{user-select:text}
       </div>
       <div class="cfg-page" data-pg="view">
   <div style="display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0;">
+    <label style="font-size:11px;">Tỷ lệ màn hình <input id="scale-range" type="range" min="50" max="130" step="5" value="100" style="vertical-align:middle;width:140px"> <span id="scale-val">100%</span></label>
+    <label style="font-size:11px;"><input id="opt-noshake" type="checkbox"> Giảm rung màn hình</label>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0;">
     <button class="sq-btn" id="btn-supply" title="Túi cứu trợ" style="width:auto;padding:0 8px;font-size:11px">🎁 TÚI CỨU TRỢ</button>
     <label style="font-size:11px;">Rơi mỗi <input id="supply-gap" type="range" min="1" max="10" step="1" value="2" style="vertical-align:middle;width:120px"> <span id="supply-val">2s</span></label>
   </div>
@@ -512,6 +516,9 @@ textarea{user-select:text}
     </div>
   </div>
 </div>
+<div id="fps-box" style="display:none;position:fixed;left:8px;top:8px;z-index:9998;background:#020617;color:#22c55e;border:1px solid #22c55e;border-radius:4px;padding:2px 6px;font:bold 11px Courier New,monospace;">FPS --</div>
+<button id="btn-fps" title="Hiện/ẩn FPS" style="position:fixed;left:8px;bottom:8px;z-index:9999;background:#1e293b;color:#e2e8f0;border:2px solid #22c55e;border-radius:6px;padding:4px 8px;font:bold 11px Courier New,monospace;cursor:pointer;">FPS</button>
+<button id="btn-layout" title="Bố cục: AUTO / điện thoại / máy tính bảng / máy tính" style="position:fixed;left:70px;bottom:8px;z-index:9999;background:#1e293b;color:#e2e8f0;border:2px solid #22d3ee;border-radius:6px;padding:4px 8px;font:bold 11px Courier New,monospace;cursor:pointer;">AUTO</button>
 <button id="btn-scale" title="Chỉnh tỉ lệ màn hình" style="position:fixed;right:8px;bottom:8px;z-index:9999;background:#1e293b;color:#e2e8f0;border:2px solid #22d3ee;border-radius:6px;padding:4px 8px;font:bold 11px 'Courier New',monospace;cursor:pointer;">🔍 AUTO</button>
 <script>
   // ===== V57: CHUYỂN TOÀN BỘ Ô PIXEL SANG NÉT VẼ MANGA =====
@@ -2126,7 +2133,7 @@ const LANE_VL = new Set(['darwin', 'watt', 'joule', 'coulomb', 'faraday', 'carve
   // Không đổi logic, chiêu thức, hitbox hay sát thương. Đặt MANGA_MODE = false để tắt.
   const MANGA_MODE = true;
   const MG_W = 300, MG_H = 260, MG_OX = 150, MG_OY = 230;
-  const MG_S = 2, MG_CW = MG_W * MG_S, MG_CH = MG_H * MG_S; // khử răng cưa: vẽ 2x, thu về 1x
+  const MG_S = 1, MG_CW = MG_W * MG_S, MG_CH = MG_H * MG_S; // máy yếu/điện thoại: 1x; máy tính: 2x khử răng cưa
   let mgCv = null, mgCtx = null, mgAlpha = null;
   function mgEnsure() {
     if (mgCv) return;
@@ -4159,7 +4166,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
   };
   let spFx = [];
   let shakeAmp = 10;
-  function quake(n, amp) { if (n > shake) shake = n; amp = Math.min(12, amp); if (amp > shakeAmp) shakeAmp = amp; }
+  function quake(n, amp) { if (CFG.noShake) return; if (n > shake) shake = n; amp = Math.min(12, amp); if (amp > shakeAmp) shakeAmp = amp; }
   function addSpFx(type, src, dst, dir, color) {
     if (spFx.length > 14) spFx.splice(0, spFx.length - 14);
     const def = SP_FX_DEF[type] || { life: 40, impact: 0, shake: 4, amp: 6 };
@@ -7626,6 +7633,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
   }
   let p1, p2;
   function spawnFx(x, y, color, n) {
+    if (particles.length > 260) particles.splice(0, particles.length - 260);
     n = Math.max(2, Math.round(n * PERF.fx));
     for (let i = 0; i < n; i++) {
       particles.push({ x, y, vx: (Math.random() - 0.5) * 11, vy: (Math.random() - 0.7) * 11, s: 3 + Math.random() * 5, color, life: 18 + Math.random() * 14 });
@@ -8413,7 +8421,9 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
     // Hiệu ứng chiêu riêng của từng nhà văn (chỉ vẽ hình, không đổi sát thương)
     // Các hàm vẽ dùng chung: bản 3D (gradient khối, đổ bóng, điểm sáng)
     const H = {
-      mix(a, b, t) {
+      _c: new Map(),
+      mix(a, b, t) { const ck = a + '|' + b + '|' + t; let v = H._c.get(ck); if (v === undefined) { if (H._c.size > 4000) H._c.clear(); v = H._mix(a, b, t); H._c.set(ck, v); } return v; },
+      _mix(a, b, t) {
         if (!/^#[0-9a-fA-F]{6}$/.test(a) || !/^#[0-9a-fA-F]{6}$/.test(b)) return a;
         const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
         const ch = sh => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t);
@@ -9232,7 +9242,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
     const _origSprite = drawCharacterSpriteRaw;
     drawCharacterSpriteRaw = function (c, data, skinIdx, facing, opts = {}) {
       const gsk = data.skins[skinIdx];
-      if (gsk && gsk.gen) { for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, 2], [-2, 2], [2, -2]]) { c.save(); c.translate(dx, dy); c.filter = 'brightness(0)'; _origSprite(c, data, skinIdx, facing, opts); c.restore(); } }
+      if (gsk && gsk.gen) { for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) { c.save(); c.translate(dx, dy); c.filter = 'brightness(0)'; _origSprite(c, data, skinIdx, facing, opts); c.restore(); } }
       const cr = (opts.crouching || opts.moveType === 'crouch_hit') ? 18 : 0;
       const neon = (DISCS[DISC_OF[data.id]] || {}).color || '#22d3ee';
       const GM = '#273449', GM2 = '#1f2a3d', SILVER = '#cbd5e1', INKC = '#0b0d16';
@@ -9341,7 +9351,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
       if (fx) {
         if (e.mult !== undefined) writerHitCheck(e);
         if (e.sp2) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(e.src.x, e.src.y, 44, 9, 0, 0, 6.283); ctx.fill(); ctx.restore(); }
-        ctx.save(); if (e.sp2) { ctx.shadowColor = e.c; ctx.shadowBlur = 18; } try { fx(e, ctx); } catch (err) { console.error('[fx]', err); }
+        ctx.save(); if (e.sp2) { const hg = ctx.createRadialGradient(e.src.x, e.src.y - 60, 4, e.src.x, e.src.y - 60, 70); hg.addColorStop(0, e.c); hg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = 0.28; ctx.fillStyle = hg; ctx.fillRect(e.src.x - 80, e.src.y - 140, 160, 160); ctx.globalAlpha = 1; } try { fx(e, ctx); } catch (err) { console.error('[fx]', err); }
         if (e.hitPos) { // hiệu ứng va chạm: tia nổ + tia sáng bung ra
           const k = e.age - e.hitAge;
           if (k >= 0 && k < 14) {
@@ -9446,9 +9456,13 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
 
     // ----- Bảng chiến dịch -----
     const bCamp = document.getElementById('btn-camp'), campModal = document.getElementById('camp-modal');
+    const nextHint = () => {
+      const nq = CAMPAIGN.find(c => !campOK(c.id));
+      return nq ? '<div style="border:1px dashed #facc15;padding:8px;margin-bottom:8px;font-size:12px;color:#fde68a">🎯 Mục tiêu kế tiếp: CH.' + nq.chapter + ' · ' + nq.title + '<div style="font-style:italic;opacity:.9;margin:4px 0">' + nq.story + '</div>Yêu cầu: ' + nq.hint + '</div>' : '<div style="font-size:12px;color:#22c55e;margin-bottom:8px">✔ Đã hoàn thành toàn bộ chương truyện.</div>';
+    };
     const renderCamp = () => {
       const stat = 'Thắng CPU: ' + (campState.wins || 0) + ' · Đã đấu: ' + (campState.plays || 0) + ' · Trùm đã hạ: ' + bossTotal() + ' · Nhân vật đã thắng: ' + Object.keys(campState.won || {}).length;
-      document.getElementById('camp-list').innerHTML = '<div style="font-size:12px;opacity:.85;margin-bottom:8px">' + stat + '</div>' + CAMPAIGN.map(c => {
+      document.getElementById('camp-list').innerHTML = '<div style="font-size:12px;opacity:.85;margin-bottom:8px">' + stat + '</div>' + nextHint() + CAMPAIGN.map(c => {
         const ok = campOK(c.id);
         return '<div style="margin:8px 0;padding:8px;border:1px solid ' + (ok ? '#facc15' : '#334155') + ';border-radius:6px"><b>CH.' + c.chapter + ' · ' + c.title + '</b> ' + (ok ? '✔ HOÀN THÀNH' : '🔒')
           + '<div style="font-size:12px;opacity:.85">' + c.story + '</div><div style="font-size:12px;color:#fde68a">Phần thưởng: ' + c.reward + '</div>'
@@ -9501,15 +9515,53 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
       const vv = window.visualViewport;
       const vw = (vv ? vv.width : window.innerWidth) - 12;
       const vh = (vv ? vv.height : window.innerHeight) - 12;
-      const fit = Math.max(0.28, Math.min(1.35, vw / w, vh / h));
-      const k = (CFG.scaleMode && CFG.scaleMode !== 'auto') ? Math.min(fit, CFG.scaleMode) : fit;
+      const portrait = window.innerHeight > window.innerWidth * 1.15;
+      const fit = portrait ? Math.max(0.42, Math.min(1.35, vw / w)) : Math.max(0.28, Math.min(1.35, vw / w, vh / h));
+      document.body.style.overflowY = portrait ? 'auto' : 'hidden';
+      document.body.style.alignItems = portrait ? 'flex-start' : 'center';
+      const lay = CFG.layout || 'auto';
+      let fit2 = fit;
+      if (lay === 'phone') { fit2 = Math.min(vw / w, 1.2); document.body.style.overflowY = 'auto'; document.body.style.alignItems = 'flex-start'; }
+      else if (lay === 'tab') fit2 = Math.max(0.6, Math.min(1.2, vw / w, vh / h));
+      else if (lay === 'pc') fit2 = Math.max(0.9, Math.min(1.35, vw / w, vh / h));
+      const k = (CFG.scaleMode && CFG.scaleMode !== 'auto') ? Math.min(fit2, CFG.scaleMode) : fit2;
       shellEl.style.zoom = String(k);
     }
-    window.addEventListener('resize', fitShell);
+    let fitRaf = 0; const fitSoon = () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fitShell); };
+    window.addEventListener('resize', fitSoon);
     window.addEventListener('orientationchange', () => setTimeout(fitShell, 200));
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fitShell);
     document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.nav-tab')) setTimeout(fitShell, 30); });
     fitShell();
+
+    // ----- FPS -----
+    const bFps = document.getElementById('btn-fps'), fpsBox = document.getElementById('fps-box');
+    let fpsN = 0, fpsT = performance.now();
+    (function fpsTick() {
+      fpsN++; const now = performance.now();
+      if (now - fpsT >= 500) { const v = Math.round(fpsN * 1000 / (now - fpsT)); fpsN = 0; fpsT = now; if (fpsBox) fpsBox.textContent = 'FPS ' + v; }
+      requestAnimationFrame(fpsTick);
+    })();
+    const syncFps = () => { if (fpsBox) fpsBox.style.display = CFG.fps ? 'block' : 'none'; if (bFps) bFps.style.borderColor = CFG.fps ? '#facc15' : '#22c55e'; };
+    if (bFps) bFps.onclick = () => { CFG.fps = !CFG.fps; saveCfg(); syncFps(); };
+    syncFps();
+
+    // ----- Bố cục: AUTO / điện thoại / máy tính bảng / máy tính -----
+    const bLay = document.getElementById('btn-layout');
+    const LAYOUTS = ['auto', 'phone', 'tab', 'pc'], LAY_TXT = { auto: 'AUTO', phone: '📱 PHONE', tab: '📟 TAB', pc: '🖥 PC' };
+    const syncLay = () => { if (bLay) bLay.textContent = LAY_TXT[CFG.layout || 'auto']; };
+    if (bLay) bLay.onclick = () => { const i = LAYOUTS.indexOf(CFG.layout || 'auto'); CFG.layout = LAYOUTS[(i + 1) % LAYOUTS.length]; saveCfg(); syncLay(); fitShell(); };
+    syncLay();
+
+    // ----- Tỷ lệ màn hình tùy chỉnh & giảm rung -----
+    const scaleRange = document.getElementById('scale-range'), scaleVal = document.getElementById('scale-val');
+    if (scaleRange) {
+      scaleRange.value = Math.round((CFG.scaleMode && CFG.scaleMode !== 'auto' ? CFG.scaleMode : 1) * 100);
+      scaleVal.textContent = scaleRange.value + '%';
+      scaleRange.oninput = () => { CFG.scaleMode = +scaleRange.value / 100; scaleVal.textContent = scaleRange.value + '%'; saveCfg(); fitSoon(); };
+    }
+    const noShake = document.getElementById('opt-noshake');
+    if (noShake) { noShake.checked = !!CFG.noShake; noShake.onchange = () => { CFG.noShake = noShake.checked; saveCfg(); }; }
 
     refreshSelectStage();   // cập nhật lại thẻ nhân vật với tên chiêu & phong cách mới
   })();
