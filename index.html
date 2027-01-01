@@ -697,11 +697,7 @@ textarea{user-select:text}
     const f = FIGHTERS_DB.find(x => x.id === id), list = [0];
     if (!f) return list;
     const bc = f.baseSkinCount || f.skins.length;
-    if (skinExists(f, 1)) list.push(1);
-    if (unlockedSkins[id] && skinExists(f, 2)) list.push(2);
-    const d = DISC_OF[id];
-    if (d && BADGE.earned[d] && skinExists(f, 3)) list.push(3);
-    noelSlots(f).forEach((k) => { if (f.skins[k] && skinReq(f, k).ok) list.push(k); });
+    for (let k = 1; k < f.skins.length; k++) { if (f.skins[k] && !f.skins[k].pad && skinReq(f, k).ok) list.push(k); }
     return list.slice(0, 10);
   }
   // ===== NGOẠI HÌNH THEO TÀI LIỆU (ảnh & tiểu sử trong PDF). hair/hc: kiểu & màu tóc; beard: râu; look: kính/mũ; prop: vật cầm tay =====
@@ -1332,6 +1328,8 @@ const LANE_VL = new Set(['darwin', 'watt', 'joule', 'coulomb', 'faraday', 'carve
   // ===== V40: KIỂU ĐÁ RIÊNG & TAY CẦM VŨ KHÍ =====
   // Vũ khí theo skin: skin vượt danh sách thì lấy vũ khí cuối cùng
   function wkeyOf(id, skinIdx) {
+    const fd = FIGHTERS_DB.find(x => x.id === id);
+    if (fd && fd.skins[skinIdx] && fd.skins[skinIdx].ninja) return null; // skin Ninja (skin 10): tay không, ném kunai
     const arr = WEAPON_OF[id] || [];
     return arr[skinIdx] !== undefined ? arr[skinIdx] : arr[arr.length - 1];
   }
@@ -1453,7 +1451,8 @@ const LANE_VL = new Set(['darwin', 'watt', 'joule', 'coulomb', 'faraday', 'carve
     const airHit = move === 'air_hit';
     const P = (move === 'kick' || airHit) ? kickPose(kst, kp, airHit) : null;
     const wkey = hasWpn ? wkeyOf(data.id, skinIdx || 0) : null;
-    const grip = wkey ? [26 + weaponPose(wkey, (skinIdx || 0) >= 1).dx, -56] : null;
+    const gpz = wkey ? weaponPose(wkey) : null;
+    const grip = gpz ? [26 + gpz.dx, -56 + (gpz.dy || 0)] : null;
     if (grip) WPN_HAND = SKIN;
     const CAPE_C = { violet: '#6d28d9', orange: '#c2410c' }[LK.cape] || shadeC(sk.accent, 0.2);
     const SCARF_C = { blue: '#38bdf8', pink: '#f472b6', grey: '#94a3b8', white: '#f8fafc' }[LK.scarf] || sk.accent;
@@ -1601,7 +1600,7 @@ const LANE_VL = new Set(['darwin', 'watt', 'joule', 'coulomb', 'faraday', 'carve
     const armFront = () => {
       const gloveC = sk.accent;
       if (P && P.armF) { limb(c, tx + tw - 4, by + 6, P.armF[0], P.armF[1], AW, sk.coat); c.beginPath(); c.ellipse(P.armF[0], P.armF[1], 4.8, 4.4, 0, 0, 6.28); stroked(c, SKIN, 2); return; }
-      if (grip && !P && !isPunch) { limb(c, tx + tw - 4, by + 8, grip[0], grip[1], AW, sk.coat); c.beginPath(); c.ellipse(grip[0], grip[1], 4.8, 4.4, 0, 0, 6.28); stroked(c, SKIN, 2); return; }
+      if (grip && !P) { limb(c, tx + tw - 4, by + 8, grip[0], grip[1], AW, sk.coat); c.beginPath(); c.ellipse(grip[0], grip[1], 4.8, 4.4, 0, 0, 6.28); stroked(c, SKIN, 2); return; }
       if (isPunch) {
         const ext = 30 + 8 * (opts.swing != null ? opts.swing : 1);
         limb(c, tx + tw - 4, by + 8, 16 + ext, by + 10, AW, sk.coat);
@@ -2132,6 +2131,7 @@ const LANE_VL = new Set(['darwin', 'watt', 'joule', 'coulomb', 'faraday', 'carve
   // Chỉ thay cách VẼ: tô bóng cel 3 tông, chấm halftone ở vùng tối, viền mực đậm.
   // Không đổi logic, chiêu thức, hitbox hay sát thương. Đặt MANGA_MODE = false để tắt.
   const MANGA_MODE = true;
+  const MANGA_IN_FIGHT = false; // false: trong trận vẽ thẳng (nhanh); true: giữ hiệu ứng manga khi đấu (chậm)
   const MG_W = 300, MG_H = 260, MG_OX = 150, MG_OY = 230;
   const MG_S = 1, MG_CW = MG_W * MG_S, MG_CH = MG_H * MG_S; // máy yếu/điện thoại: 1x; máy tính: 2x khử răng cưa
   let mgCv = null, mgCtx = null, mgAlpha = null;
@@ -2172,7 +2172,7 @@ const LANE_VL = new Set(['darwin', 'watt', 'joule', 'coulomb', 'faraday', 'carve
     }
   }
   function drawCharacterSprite(c, data, skinIdx, facing, opts = {}) {
-    if (!MANGA_MODE) return drawCharacterSpriteRaw(c, data, skinIdx, facing, opts);
+    if (!MANGA_MODE || (state === 'fight' && !MANGA_IN_FIGHT)) return drawCharacterSpriteRaw(c, data, skinIdx, facing, opts);
     mgEnsure();
     mgCtx.setTransform(1, 0, 0, 1, 0, 0);
     mgCtx.globalAlpha = 1; mgCtx.filter = 'none';
@@ -2181,7 +2181,7 @@ const LANE_VL = new Set(['darwin', 'watt', 'joule', 'coulomb', 'faraday', 'carve
     drawCharacterSpriteRaw(mgCtx, data, skinIdx, facing, opts);
     mgCtx.setTransform(1, 0, 0, 1, 0, 0);
     const img = mgCtx.getImageData(0, 0, MG_CW, MG_CH);
-    mgCelShade(img); mgInk(img); mgInk(img); // viền mực dày gấp đôi kiểu One Piece
+    mgCelShade(img); // viền mực dày gấp đôi kiểu One Piece
     mgCtx.putImageData(img, 0, 0);
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
     c.drawImage(mgCv, -MG_OX, -MG_OY, MG_W, MG_H);      // vẽ lại theo đúng toạ độ/camera của lời gọi
@@ -3213,6 +3213,7 @@ let pickBuf = 0; // bộ đệm yêu cầu nhặt (bấm S hoặc E trong 10 khu
     if (k === 1) return { ok: skinExists(f, 1), text: 'Skin gốc thứ 2' };
     if (k === 2) return { ok: skinExists(f, 2) && !!unlockedSkins[f.id], text: 'Mở khóa bằng thử thách của nhân vật' };
     if (k === 3) { const d = DISC_OF[f.id]; return { ok: skinExists(f, 3) && !!(d && BADGE.earned[d]), text: 'Nhận huy hiệu của nhân vật' }; }
+    if (k >= 8 && f.skins[k] && !f.skins[k].noel) return { ok: !f.skins[k].pad, text: 'Skin gốc mở rộng' };
     const ni = noelSlots(f).indexOf(k);
     if (ni >= 0) return { ok: NOEL_EVENT || (bossWins[f.id] || 0) >= ni + 1, text: 'Thắng boss ' + (ni + 1) + ' lần bằng ' + f.name + ' (' + Math.min(ni + 1, bossWins[f.id] || 0) + '/' + (ni + 1) + ')' };
     return { ok: hasGoldShoes(f.id), text: 'Thắng Boss 3 lần (' + Math.min(3, bossWins[f.id] || 0) + '/3)' };
@@ -3233,7 +3234,7 @@ let pickBuf = 0; // bộ đệm yêu cầu nhặt (bấm S hoặc E trong 10 khu
     ov.appendChild(legend);
     const grid = document.createElement('div');
     grid.style.cssText = 'display:grid;grid-template-columns:repeat(4,160px);gap:26px 14px;';
-    const slots = [0, 1, 2, 3, ...noelSlots(f)];
+    const slots = [...Array(Math.min(f.skins.length, 10)).keys()];
     for (const k of slots) {
       const sk = f.skins[k];
       const req = skinReq(f, k);
@@ -3289,6 +3290,8 @@ let pickBuf = 0; // bộ đệm yêu cầu nhặt (bấm S hoặc E trong 10 khu
       grid.appendChild(card);
     }
     ov.appendChild(grid);
+    const openN = slots.filter(k => skinReq(f, k).ok && f.skins[k] && !f.skins[k].pad).length;
+    title.textContent = 'THƯ VIỆN SKIN — ' + f.name + '  ·  Đã mở ' + openN + ' / tối đa ' + slots.length + ' skin';
     const close = document.createElement('button');
     close.className = 'skin-btn'; close.textContent = 'ĐÓNG'; close.style.marginTop = '18px';
     close.onclick = () => { ov.remove(); hideTip(); };
@@ -3476,12 +3479,13 @@ let pickBuf = 0; // bộ đệm yêu cầu nhặt (bấm S hoặc E trong 10 khu
     { id: 'ch6', chapter: 6, title: 'Bảo Tàng Hội Họa', story: 'Những bức tranh đang chờ người đến xem. Đấu 15 trận để mở bảo tàng.', reward: 'Họa sĩ: Picasso, Van Gogh, Manet, Cézanne, Rembrandt, Warhol, Matisse, Pollock, Degas', hint: 'Đấu 15 trận (thắng hoặc thua)', ok: () => (campState.plays || 0) >= 15, unlocks: ['picasso', 'vangogh', 'manet', 'cezanne', 'rembrandt', 'warhol', 'matisse', 'pollock', 'degas'] },
     { id: 'ch7', chapter: 7, title: 'Cuộc Thi Âm Nhạc', story: 'Nhạc trưởng mời bạn thi đấu với nhiều nhân vật khác nhau.', reward: 'Nhạc sĩ cổ điển', hint: 'Thắng với 6 nhân vật khác nhau', ok: () => Object.keys(campState.won || {}).length >= 6, unlocks: ['bach', 'mozart', 'beethoven', 'chopin', 'liszt', 'vivaldi', 'handel', 'debussy', 'tchaikovsky', 'schubert'] },
     { id: 'ch8', chapter: 8, title: 'Kỷ Nguyên Khám Phá', story: 'Hạ 8 trùm để mở hồ sơ các nhà khoa học nổi tiếng.', reward: 'Nhà khoa học mở rộng', hint: 'Hạ 8 trùm', ok: () => bossTotal() >= 8, unlocks: ['kepler', 'faraday', 'fermi', 'rutherford', 'pauling', 'hubble', 'carson', 'fleming', 'pasteur', 'planck', 'bohr', 'feynman', 'maxwell', 'hippocrates', 'archimedes', 'plato', 'carver', 'joule', 'watt', 'coulomb', 'mendel', 'mendeleev', 'thales', 'jun'] },
-    { id: 'sk_b', chapter: 8, title: 'Bộ Giáp Bí Mật', story: 'Bí mật của thư viện được hé lộ sau 30 trận thắng.', reward: 'Skin thứ 7, 8 của mọi nhân vật', hint: 'Thắng 30 trận với CPU', ok: () => (campState.wins || 0) >= 30 },
+    { id: 'sk_b', chapter: 8, title: 'Bộ Giáp Bí Mật', story: 'Bí mật của thư viện được hé lộ sau 30 trận thắng.', reward: 'Skin thứ 10 (Megaman X Ninja) cho mọi nhân vật', hint: 'Thắng 30 trận với CPU', ok: () => (campState.wins || 0) >= 30 },
     { id: 'ch9', chapter: 9, title: 'Giải Thưởng Danh Giá', story: 'Đấu 30 trận và thắng 20 để nhận lời mời từ Hội đồng Nobel.', reward: 'Nobel, J.K. Rowling, Mark Twain, Hemingway', hint: 'Đấu 30 trận và thắng 20 trận', ok: () => (campState.plays || 0) >= 30 && (campState.wins || 0) >= 20, unlocks: ['nobel', 'rowling', 'twain', 'hemingway'] },
+    { id: 'sk_m', chapter: 9, title: 'Ánh Sáng Hồng', story: 'Bản thiết kế chiến binh đỏ được tìm thấy trong phòng thí nghiệm bỏ hoang.', reward: 'Skin thứ 5 (Megaman Zero) cho mọi nhân vật', hint: 'Đấu 50 trận (thắng hoặc thua)', ok: () => (campState.plays || 0) >= 50 },
     { id: 'ch10', chapter: 10, title: 'Đỉnh Cao Huyền Thoại', story: 'Thắng 40 trận để mở những nhân vật còn lại.', reward: 'Các nhân vật còn lại', hint: 'Thắng 40 trận với CPU', ok: () => (campState.wins || 0) >= 40 }
   ];
   function campOK(id) { const c = CAMPAIGN.find(x => x.id === id); return !!(c && c.ok()); }
-  const QUEST_GOALS = { ch1: [['wins', 3]], ch2: [['wins', 10]], ch3: [['boss', 3]], ch4: [['wins', 25], ['boss', 5]], ch5: [['wins', 12], ['boss', 1]], sk_a: [['wins', 12]], ch6: [['plays', 15]], ch7: [['won', 6]], ch8: [['boss', 8]], sk_b: [['wins', 30]], ch9: [['plays', 30], ['wins', 20]], ch10: [['wins', 40]] };
+  const QUEST_GOALS = { sk_m: [['plays', 50]], ch1: [['wins', 3]], ch2: [['wins', 10]], ch3: [['boss', 3]], ch4: [['wins', 25], ['boss', 5]], ch5: [['wins', 12], ['boss', 1]], sk_a: [['wins', 12]], ch6: [['plays', 15]], ch7: [['won', 6]], ch8: [['boss', 8]], sk_b: [['wins', 30]], ch9: [['plays', 30], ['wins', 20]], ch10: [['wins', 40]] };
   function questStat(k) { return k === 'wins' ? (campState.wins || 0) : k === 'plays' ? (campState.plays || 0) : k === 'boss' ? bossTotal() : Object.keys(campState.won || {}).length; }
   function questProg(id) {
     const g = QUEST_GOALS[id]; if (!g) return '';
@@ -3525,7 +3529,7 @@ let pickBuf = 0; // bộ đệm yêu cầu nhặt (bấm S hoặc E trong 10 khu
     const ids = FIGHTERS_DB.map(f => f.id), pick = (src) => { const r = {}; ids.forEach(i => { if (src && src[i] === true) r[i] = true; }); return r; };
     unlockedSkins = pick(o.unlockedSkins); unlockedChars = pick(o.unlockedChars);
     if (o.badges && typeof o.badges === 'object') { BADGE = normBadge(o.badges); saveBadge(); }
-    skinSelection = {}; ids.forEach(i => { { const sv = o.skinSelection && o.skinSelection[i]; if (sv === 1 || sv === 2 || sv === 3) skinSelection[i] = sv; } });
+    skinSelection = {}; ids.forEach(i => { { const sv = o.skinSelection && o.skinSelection[i]; if (Number.isInteger(sv) && sv >= 0 && sv < 10) skinSelection[i] = sv; } });
     const di = DIFFICULTIES.findIndex(d => d.id === o.difficulty);
     if (di >= 0) { diffIdx = di; $('btn-diff').textContent = DIFFICULTIES[di].label; $('btn-pause-diff').textContent = 'ĐỘ KHÓ: ' + DIFFICULTIES[di].label; }
     saveSkins(); saveProfile(); refreshSelectStage();
@@ -3664,6 +3668,7 @@ let pickBuf = 0; // bộ đệm yêu cầu nhặt (bấm S hoặc E trong 10 khu
     }
 
     update(opp, ctrl) {
+      this.kunaiTick();
       if (this.cooldown > 0) this.cooldown--;
       if (this.hurtTimer > 0) this.hurtTimer--;
       if (this.hitFlash > 0) this.hitFlash--; if (this.blockFlash > 0) this.blockFlash--; if (this.comboT > 0) this.comboT--; else this.combo = 0;
@@ -3745,6 +3750,7 @@ else {
         this.moveType = !this.onGround ? 'air_hit' : (this.crouching ? 'crouch_hit' : (isHeavy ? 'kick' : 'punch'));
         sfx(isHeavy ? 150 : 230, 'square', 0.08, 0.12, -70);
         if (!isHeavy) wpnSpawn(this.data, this.skinIdx, this.x, this.y - 60, this.facing, isHeavy, false);
+        if (!isHeavy && this.moveType === 'punch') this.throwKunai();
         const reach = (isHeavy ? 88 : 72) + weaponReach(this.data, this.skinIdx) + extReach(this);
         const hitX = this.facing === 1 ? this.x + 20 : this.x - 20 - reach;
         if (!extRanged(this, isHeavy) && opp.x + 24 > hitX && opp.x - 24 < hitX + reach && Math.abs(this.y - opp.y) < 80 && (GROUND_Y - opp.y) <= (isHeavy ? 70 : 45)) {
@@ -3861,7 +3867,14 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
       const isMelee = MELEE_LABELS.has(label), bal = spBalance(this.data);
       dmg = Math.round(dmg * (isMelee ? weaponDmg(this.data, this.skinIdx) * bal.mul : 1));
       dmg = extDmg(this, label, dmg, target);
-      if (this.moveType === 'kick' && shoeTierOf(this) === 0) { dmg = Math.round(dmg * 1.4); kb = kb * 1.3; }
+      { const skS = this.data.skins[this.skinIdx];
+        if (skS && skS.saber && (this.moveType === 'punch' || this.moveType === 'kick')) {
+          const now = Date.now();
+          this.sabCombo = now - (this.sabT || 0) < 800 ? ((this.sabCombo || 0) % 3) + 1 : 1; this.sabT = now;
+          if (this.sabCombo === 2) dmg = Math.round(dmg * 1.25);
+          if (this.sabCombo === 3) { dmg = Math.round(dmg * 1.5); kb = kb * 2.2; if (target) target.vy = -9; }
+        } }
+      if (this.moveType === 'kick' && shoeTierOf(this) === 0) { kb = kb * 1.3; }
       const scaledDmg = this.isAI ? Math.round(dmg * DIFFICULTIES[diffIdx].dmgMult) : dmg;
       const blocked = target.blocking;
       const nc = this.comboT > 0 ? this.combo + 1 : 1;
@@ -3902,6 +3915,27 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
       }
     }
 
+    kunaiTick() {
+      const sk = this.data.skins[this.skinIdx];
+      if (!sk || !sk.ninja) return;
+      if (this.kunai === undefined) { this.kunai = 5; this.kunaiAt = 0; }
+      if (this.kunai >= 5) { this.kunaiAt = 0; return; }
+      const now = Date.now();
+      if (!this.kunaiAt) this.kunaiAt = now;
+      if (now - this.kunaiAt >= 3000) { this.kunai++; this.kunaiAt = this.kunai < 5 ? now : 0; sfx(1400, 'triangle', 0.04, 0.08); }
+    }
+    throwKunai() {
+      const sk = this.data.skins[this.skinIdx];
+      if (!sk || !sk.ninja) return;
+      if (this.kunai === undefined) this.kunai = 5;
+      if (this.kunai <= 0 || Date.now() - (this.shurikenAt || 0) < 450) return;
+      this.kunai--; this.shurikenAt = Date.now();
+      if (this.kunai < 5 && !this.kunaiAt) this.kunaiAt = Date.now();
+      const star = NINJA_STAR_IDS.has(this.data.id); // tùy nhân vật: phi tiêu sao hoặc kunai
+      projectiles.push({ owner: this, kunai: true, star, x: this.x + this.facing * 44, y: this.y - 60, vx: this.facing * 12, vy: 0, r: 9, dmg: 12, color: star ? '#cbd5e1' : '#facc15', text: star ? 'STAR' : 'KUNAI', life: 90, spin: 0 });
+      sfx(980, 'square', 0.05);
+    }
+
     draw() {
       ctx.save();
       ctx.translate(this.x, this.y);
@@ -3912,12 +3946,13 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
       ctx.fillStyle = 'rgba(0,0,0,0.48)';
       ctx.beginPath(); ctx.ellipse(0, GROUND_Y - this.y + 2, 34 * (1 - air * 0.4), 8, 0, 0, Math.PI * 2); ctx.fill();
       if (hurt) ctx.rotate(-0.1 * this.facing);
-      if (hurt && this.hitFlash > 0) ctx.filter = 'brightness(2.6) saturate(0.3)';
+      if (hurt && this.hitFlash > 0) ctx.globalAlpha = 0.7;
       else if (hurt && this.hurtTimer % 2 === 0) ctx.globalAlpha = 0.75;
       if (this.ultiT > 0) this.ultiT--;
       if (this.energy >= this.data.sp2.cost && !hurt) drawSp2Aura(this.skin.accent, cOff);
       drawCharacterSprite(ctx, this.data, this.skinIdx, this.facing, { evo: this.ultiT > 0 ? 1 - this.ultiT / 75 : 0, kp: this.moveMax ? Math.min(1, 1 - this.moveTimer / this.moveMax) : 0, crouching: this.crouching, walk, moveType: (this.ext && ['sword','spear','whip','hammer'].includes(this.ext.key) && (this.moveType === 'punch' || this.moveType === 'kick')) ? 'swing' : this.moveType, hurt, blocking: this.blocking, lowHp: this.hp > 0 && this.hp < this.maxHp * 0.3, swing: (this.moveMax && /^(punch|kick|air_hit|crouch_hit)$/.test(this.moveType)) ? Math.min(1, Math.max(0, 1 - this.moveTimer / this.moveMax)) : undefined, swingVar: this.swingVar });
       if (this.energy >= this.data.sp1.cost && !hurt) drawChargeAura(this.skin.accent, cOff);
+      if (this.data.skins[this.skinIdx] && this.data.skins[this.skinIdx].ninja) drawKunaiPips(this);
       ctx.filter = 'none'; ctx.globalAlpha = 1;
       if (this.blocking) {
         const f = this.blockFlash / 10;
@@ -4085,6 +4120,49 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
     for (let i = 0; i <= 6; i++) ctx.quadraticCurveTo(-130 + i * 40 + 20, -16 - (i % 2) * 6, -130 + (i + 1) * 40, 0);
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 9; ctx.stroke();
     ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.restore();
+  }
+  // ===== V104: KUNAI (phi tiêu của Ninja) =====
+  const NINJA_STAR_IDS = new Set(['einstein', 'newton', 'tesla', 'hawking', 'pythagoras', 'curie', 'galileo', 'elon', 'edison', 'jun', 'thales', 'hippocrates']);
+  function drawStarBody() {
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const r = i % 2 ? 4 : 10, a = i * Math.PI / 4; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    ctx.closePath(); ctx.fillStyle = '#cbd5e1'; ctx.fill(); ctx.strokeStyle = '#0b0d16'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 2, 0, 6.283); ctx.fillStyle = '#facc15'; ctx.fill();
+  }
+  function drawKunaiBody() {
+    ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = '#0b0d16'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(3, -4.5); ctx.lineTo(10, 0); ctx.lineTo(3, 4.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#334155'; ctx.fillRect(-15, -1.6, 6, 3.2);
+    ctx.beginPath(); ctx.arc(-16, 0, 3.4, 0, 6.283); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.8; ctx.stroke();
+  }
+  function drawKunai(pr) {
+    const dir = pr.vx >= 0 ? 1 : -1;
+    pr.spin = (pr.spin || 0) + 0.6 * dir;
+    if (pr.star) { ctx.save(); ctx.translate(pr.x, pr.y); ctx.rotate(pr.spin * 2); drawStarBody(); ctx.restore(); return; }
+    ctx.save(); ctx.translate(pr.x, pr.y);
+    for (let i = 3; i >= 1; i--) {               // vệt mờ phía sau, không dùng shadowBlur cho nhẹ máy
+      ctx.globalAlpha = 0.1 * (4 - i);
+      ctx.save(); ctx.translate(-dir * i * 10, 0); ctx.rotate(pr.spin - i * 0.6 * dir); drawKunaiBody(); ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    ctx.rotate(pr.spin); drawKunaiBody();
+    ctx.restore();
+  }
+  function drawKunaiPips(f) {
+    const n = f.kunai === undefined ? 5 : f.kunai;
+    ctx.save(); ctx.globalAlpha = 1; ctx.filter = 'none';
+    for (let i = 0; i < 5; i++) {
+      const x = -20 + i * 10, y = -184;
+      ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 3, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 3, y); ctx.closePath();
+      ctx.fillStyle = i < n ? '#facc15' : 'rgba(15,23,42,0.85)';
+      ctx.fill(); ctx.strokeStyle = '#0b0d16'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    if (n < 5 && f.kunaiAt) {
+      const k = Math.min(1, (Date.now() - f.kunaiAt) / 3000);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(-25, -177, 50, 2);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(-25, -177, 50 * k, 2);
+    }
     ctx.restore();
   }
   function drawProjectileFx(pr) {
@@ -4739,6 +4817,11 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
     if (edgeAny(['KeyO'])) chaosGun();
     const sA = edge('KeyA'), sD = edge('KeyD'), sW = edge('KeyW'), sS = edge('KeyS');
       if (sS || ePick) pickBuf = 10; else if (pickBuf > 0) pickBuf--;
+      if (false) {
+        p1.shurikenAt = Date.now();
+        projectiles.push({ owner: p1, x: p1.x + p1.facing * 40, y: p1.y - 60, vx: p1.facing * 11, vy: 0, r: 12, dmg: 14, color: '#facc15', text: '✦', life: 80 });
+        sfx(980, 'square', 0.05);
+      }
     if (sA) brawlPush('L'); if (sD) brawlPush('R'); if (sW) brawlPush('U'); if (sS) brawlPush('D');
     if (eJ) brawlPush('J'); if (eK) brawlPush('K');
     if (sA || sD || sW || sS || eJ || eK) brawlUltiCheck();
@@ -4995,7 +5078,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
     for (const sh of shots) {
       const sx = sh.x - c.camX, sy = sh.z - 40;
       if (!drawProjectileV7({ x: sx, y: sy, vx: sh.vx, vy: 0, r: 16, color: sh.color, ptype: sh.ptype })) {
-        ctx.save(); ctx.fillStyle = sh.color; ctx.shadowColor = sh.color; ctx.shadowBlur = 14;
+        ctx.save(); ctx.fillStyle = sh.color;
         ctx.beginPath(); ctx.arc(sx, sy, 14, 0, 6.3); ctx.fill(); ctx.restore();
       }
     }
@@ -7087,8 +7170,11 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
       if (!f.skins || !f.skins[0] || f.noelIdx) continue;
       f.baseSkinCount = f.baseSkinCount || f.skins.length;
       const base = f.skins[0];
+      const extras = f.skins.slice(4).filter(sk => sk && !sk.noel).slice(0, 2);
+      f.skins = f.skins.slice(0, 4);
       while (f.skins.length < 4) f.skins.push(Object.assign({}, base, { name: base.name + ' (khóa)', pad: true }));
       f.noelIdx = NOEL_SET.map((n, i) => { f.skins.push(Object.assign({}, base, n, { noel: true, tier: i })); return f.skins.length - 1; });
+      for (const ex of extras) f.skins.push(ex);
     }
   }
   addNoelSkins(FIGHTERS_DB);
@@ -7169,7 +7255,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
    ['zap', ['coil', 'tuningfork', 'magnet', 'prism', 'bulb', 'rod']]
   ].forEach(([st, keys]) => keys.forEach(k => { WPN_STYLE[k] = st; }));
   WPN_STYLE.flute = 'thrust';
-  let SWING = null, WPN_HAND = null;
+  let SWING = null, WPN_HAND = null, WPN_ENERGY = false;
   // biến thể đòn theo vũ khí: chém xuống (chop), chém lên (rise), đâm (thrust), gạt (sweep), xoay (spin)
   const VARIANTS = { thrust: ['thrust', 'sweep'], spin: ['spin', 'sweep'], whip: ['sweep', 'rise'], zap: ['sweep', 'thrust'], swing: ['chop', 'rise', 'sweep'] };
   function pickSwing(id, skinIdx, n) {
@@ -7178,7 +7264,19 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
     const list = VARIANTS[WPN_STYLE[key] || 'swing'];
     return list[n % list.length];
   }
+  // V105: tay cầm di chuyển theo đòn: đập xuống (chop), hất lên (rise), đâm thẳng (thrust), quét (sweep)
   function poseAt(style, p, long, v) {
+    const r = poseAtBase(style, p, long, v);
+    const e = 1 - Math.pow(1 - p, 3);
+    let dy = 0;
+    if (v === 'chop') dy = -14 * (1 - p) + 6 * p;
+    else if (v === 'rise') dy = 6 - 12 * e;
+    else if (v === 'sweep') dy = -4 * Math.sin(Math.PI * p);
+    else if (v === 'thrust' || style === 'thrust') dy = -3 * Math.sin(Math.PI * Math.min(1, p * 1.2));
+    r.dy = dy;
+    return r;
+  }
+  function poseAtBase(style, p, long, v) {
     const e = 1 - Math.pow(1 - p, 3);
     if (v === 'chop') return { rot: -0.3 + 2.6 * p * p, dx: 6 * p };
     if (v === 'rise') return { rot: 2.5 - 2.9 * e, dx: 4 * Math.sin(Math.PI * p) };
@@ -7191,9 +7289,9 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
     if (style === 'zap') return { rot: -0.4 + e * 1.4, dx: 0 };
     return { rot: -2.1 + e * 3.4, dx: 0 };
   }
-  function weaponPose(key, long) {
-    if (!SWING) return { rot: 0.6, dx: 0 };
-    return poseAt(WPN_STYLE[key] || 'swing', SWING.p, long, SWING.v);
+  function weaponPose(key) {
+    if (!SWING) return { rot: 0.6, dx: 0, dy: 0 };
+    return poseAt(WPN_STYLE[key] || 'swing', SWING.p, WPN_TIER[key] === 'long', SWING.v);
   }
   // đấm tay không: cánh tay thẳng vươn ra rồi rút về
   // tay cầm vũ khí: cánh tay nối vai với điểm cầm; điểm cầm lấy từ đúng tư thế vũ khí đang vung
@@ -7353,7 +7451,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
     if (state !== 'fight' || !p1 || !p2 || f.hp <= 0) return;
     const opp = f === p1 ? p2 : p1;
     if (!opp || opp.hp <= 0 || Math.abs(opp.x - f.x) > 330) return;
-    const key = (WEAPON_OF[f.data.id] || [])[f.skinIdx || 0];
+    const key = wkeyOf(f.data.id, f.skinIdx || 0);
     const tier = key ? (WPN_TIER[key] || 'medium') : null;
     const col = !key ? '#94a3b8' : tier === 'long' ? '#38bdf8' : tier === 'short' ? '#f472b6' : '#facc15';
     const wr = weaponReach(f.data, f.skinIdx);
@@ -7372,9 +7470,17 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
     ctx.restore();
   }
   function drawWeapon(c, key, col, long) {
-    const L = long ? 1.7 : 1;
-    const PS = weaponPose(key, long); c.save(); c.translate(26 + PS.dx, -56); c.rotate(PS.rot);
+    const lg = WPN_TIER[key] === 'long';
+    const L = lg ? 1.7 : 1;
+    const PS = weaponPose(key); c.save(); c.translate(26 + PS.dx, -56 + (PS.dy || 0)); c.rotate(PS.rot);
     c.fillStyle = WPN_HAND || '#fcd9b6'; c.beginPath(); c.arc(0, 0, 3, 0, 6.3); c.fill();
+    if (WPN_ENERGY) {                              // skin 4: viền sáng và thân dày hơn
+      c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+      c.globalAlpha = 0.45; c.strokeStyle = col; c.lineWidth = 10; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -40 * L); c.stroke();
+      c.globalAlpha = 0.5; c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.stroke();
+      c.restore();
+      c.scale(1.7, 1);
+    }
     switch (key) {
       case 'staff': c.fillStyle = '#78350f'; c.fillRect(-1, -40 * L, 3, 50 * L); c.fillStyle = col; c.beginPath(); c.arc(0, -40 * L, 4, 0, 6.3); c.fill(); break;
       case 'candy': for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#dc2626'; c.fillRect(-1, -40 * L + i * 6, 3, 6); }
@@ -7440,6 +7546,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
     c.save(); c.scale(facing, 1);
     // V39: khuôn mặt và phụ kiện pixel cũ đã được thay bằng hệ thống anime
     const wk = wkeyOf(data.id, skinIdx || 0);
+    WPN_ENERGY = !!(data.skins[skinIdx || 0] && data.skins[skinIdx || 0].energy);
     if (wk && !(opts && (opts.moveType === 'kick' || opts.moveType === 'air_hit'))) { drawWeapon(c, wk, acc, (skinIdx || 0) >= 1); drawSwingTrail(c, wk, acc, (skinIdx || 0) >= 1); }
     if (skinIdx === 3 && DISC_OF[data.id]) drawBadgePin(c, DISC_OF[data.id]);
     c.restore();
@@ -7639,7 +7746,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
       particles.push({ x, y, vx: (Math.random() - 0.5) * 11, vy: (Math.random() - 0.7) * 11, s: 3 + Math.random() * 5, color, life: 18 + Math.random() * 14 });
     }
   }
-  function addPopup(x, y, text, color, size = 16) { popups.push({ x, y, text, color, life: 46, size }); }
+  function addPopup(x, y, text, color, size = 16) { if (popups.length > 24) popups.splice(0, popups.length - 24); popups.push({ x, y, text, color, life: 46, size }); }
   function addFx(t, x, y, life, c, r) { fx.push({ t, x, y, life, age: 0, c, r: r || 40, rot: Math.random() * 6 }); }
 
   function launchFight(f1, f2) {
@@ -8090,6 +8197,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
         if (pr.pull && Math.abs(pr.x - target.x) < 220) target.x += (pr.x - target.x) * 0.04;
         if (Math.hypot(pr.x - target.x, pr.y - (target.y - 50)) < pr.r + 26) {
           if (pr.ptype) spImpactFx(pr, target);
+          if (pr.kunai) spawnFx(pr.x, pr.y, '#facc15', 10);
           pr.owner.hitTarget(target, pr.dmg, (pr.vx >= 0 ? 1 : -1) * 11, pr.text);
           projectiles.splice(i, 1);
           continue;
@@ -8103,14 +8211,17 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
     if (koT > 0 && state === 'fight' && !isPaused && hitStop === 0 && --koT === 0) finishFight(koWin);
     if (p1 && p2 && state !== 'walk') { p1.draw(); p2.draw(); drawHUD(); drawControlPanel(); }
 
+    if (projectiles.length > 60) projectiles.splice(0, projectiles.length - 60);
     projectiles.forEach(pr => {
+      if (pr.kunai) { drawKunai(pr); return; }
       if (drawProjectileV7(pr)) return;
       drawProjectileFx(pr);
-      ctx.save(); ctx.shadowColor = pr.color; ctx.shadowBlur = 20; ctx.fillStyle = pr.color;
+      ctx.save(); ctx.fillStyle = pr.color;
       ctx.globalAlpha = 0.3; ctx.beginPath(); ctx.arc(pr.x - pr.vx * 1.6, pr.y - pr.vy * 1.6, pr.r, 0, 6.3); ctx.fill();
       ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.r, 0, 6.3); ctx.fill(); ctx.restore();
       ctx.fillStyle = '#0f172a'; ctx.font = 'bold 13px Courier New'; ctx.textAlign = 'center'; ctx.fillText(pr.text, pr.x, pr.y + 4);
     });
+    if (spFx.length > 8) spFx.splice(0, spFx.length - 8);
     for (let i = spFx.length - 1; i >= 0; i--) {
       const e = spFx[i];
       if (!isPaused) {
@@ -8483,7 +8594,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
       },
       beast(g, x, y, dir, t, c, glow, wings) {
         g.save(); g.translate(x, y); g.scale(dir, 1);
-        g.shadowColor = glow; g.shadowBlur = 16; g.strokeStyle = '#0b0d16'; g.lineWidth = 2;
+        g.shadowColor = glow; g.shadowBlur = 6; g.strokeStyle = '#0b0d16'; g.lineWidth = 2;
         if (wings) { const f = Math.sin(t * 0.5) * 0.9;
           g.fillStyle = H.lit(g, -4, -8, -34, -26, '#e0f2fe');
           g.beginPath(); g.moveTo(-4, -8); g.quadraticCurveTo(-18, -34 - f * 12, -34, -26 - f * 10); g.quadraticCurveTo(-18, -16, -4, -4); g.closePath(); g.fill(); g.stroke(); }
@@ -9240,9 +9351,26 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
 
     // Sprite: lông mày theo cảm xúc, giáp Kamen Rider/Gundam cho nhân vật nam
     const _origSprite = drawCharacterSpriteRaw;
+    // Viền năng lượng: vẽ hình bóng 1 lần vào canvas nhỏ, tô màu, rồi dán 4 lần (nhanh hơn nhiều so với 4 lần vẽ có bộ lọc)
+    let _egCv = null, _egCtx = null;
+    const EG_W = 220, EG_H = 240, EG_OX = 110, EG_OY = 200;
+    function energyGlow(c, data, skinIdx, facing, opts) {
+      if (!_egCv) { _egCv = document.createElement('canvas'); _egCv.width = EG_W; _egCv.height = EG_H; _egCtx = _egCv.getContext('2d'); }
+      const g = _egCtx;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none';
+      g.clearRect(0, 0, EG_W, EG_H);
+      g.setTransform(1, 0, 0, 1, EG_OX, EG_OY);
+      _origSprite(g, data, skinIdx, facing, opts);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'source-in'; g.fillStyle = '#38bdf8'; g.fillRect(0, 0, EG_W, EG_H);
+      g.globalCompositeOperation = 'source-over';
+      c.save();
+      for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) c.drawImage(_egCv, -EG_OX + dx, -EG_OY + dy);
+      c.restore();
+    }
     drawCharacterSpriteRaw = function (c, data, skinIdx, facing, opts = {}) {
       const gsk = data.skins[skinIdx];
-      if (gsk && gsk.gen) { for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) { c.save(); c.translate(dx, dy); c.filter = 'brightness(0)'; _origSprite(c, data, skinIdx, facing, opts); c.restore(); } }
+      if (gsk && gsk.energy) energyGlow(c, data, skinIdx, facing, opts);
       const cr = (opts.crouching || opts.moveType === 'crouch_hit') ? 18 : 0;
       const neon = (DISCS[DISC_OF[data.id]] || {}).color || '#22d3ee';
       const GM = '#273449', GM2 = '#1f2a3d', SILVER = '#cbd5e1', INKC = '#0b0d16';
@@ -9336,6 +9464,53 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
           c.fillStyle = dk; c.fillRect(sd * 22 - 4, -58 + cr, 8, 14);
           if (atk) { const fl = c.createRadialGradient(sd * 22, -40 + cr, 1, sd * 22, -40 + cr, 9); fl.addColorStop(0, '#ffffff'); fl.addColorStop(0.5, acc); fl.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = fl; c.beginPath(); c.arc(sd * 22, -40 + cr, 9, 0, 6.283); c.fill(); }
         }
+        c.restore();
+      }
+      // Giáp kiểu Megaman X (xanh trắng) và Zero (đỏ vàng): vai, ngực, mào trên đầu
+      const ast = nsk && nsk.armorStyle;
+      if (ast) {
+        const A = ast === 'ninja' ? '#111827' : nsk.coat, T = ast === 'x' ? '#e2e8f0' : '#facc15', CR = ast === 'x' ? '#22d3ee' : '#fde047';
+        const gx = (pts, col) => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = '#0b0d16'; c.lineWidth = 1.6; c.stroke(); };
+        c.save();
+        gx([[-4, hy + 2], [0, hy - 17], [4, hy + 2]], CR);
+        for (const sd of [-1, 1]) { gx([[sd * 16, -86 + cr], [sd * 32, -84 + cr], [sd * 28, -70 + cr], [sd * 17, -72 + cr]], A); gx([[sd * 22, -79 + cr], [sd * 30, -77 + cr], [sd * 27, -70 + cr], [sd * 21, -71 + cr]], T); }
+        gx([[-17, -82 + cr], [17, -82 + cr], [12, -60 + cr], [0, -49 + cr], [-12, -60 + cr]], A);
+        gx([[-5, -78 + cr], [5, -78 + cr], [0, -58 + cr]], ast === 'x' ? T : CR);
+        gx([[-16, -40 + cr], [16, -40 + cr], [14, -33 + cr], [-14, -33 + cr]], T);
+        c.restore();
+      }
+      // Mũ giáp (9 kiểu, mỗi nhân vật một kiểu) và saber của skin Zero
+      if (nsk && nsk.helmet !== undefined) {
+        const v = nsk.helmet, top = hy + 16 + cr, HA = nsk.accent || '#facc15', HC = nsk.coat;
+        const gx = (pts, col) => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = '#0b0d16'; c.lineWidth = 1.6; c.stroke(); };
+        const sym = pts => { gx(pts, HA); gx(pts.map(q => [-q[0], q[1]]), HA); };
+        c.save();
+        c.fillStyle = HC; c.strokeStyle = '#0b0d16'; c.lineWidth = 1.6;
+        c.beginPath(); c.arc(0, top + 2, 18, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#0b1220'; c.beginPath(); c.moveTo(-12, top + 4); c.lineTo(12, top + 4); c.lineTo(8, top + 14); c.lineTo(-8, top + 14); c.closePath(); c.fill();
+        if (v === 0) { sym([[-14, top - 2], [-22, top - 16], [-10, top - 6]]); }
+        else if (v === 1) { gx([[-4, top - 4], [0, top - 22], [4, top - 4]], HA); sym([[-12, top - 2], [-16, top - 14], [-8, top - 6]]); }
+        else if (v === 2) { sym([[-16, top - 2], [-26, top - 12], [-18, top + 2]]); gx([[-3, top - 8], [0, top - 14], [3, top - 8]], HA); }
+        else if (v === 3) { sym([[-17, top - 6], [-24, top - 20], [-13, top - 10]]); gx([[-4, top - 4], [0, top - 12], [4, top - 4]], HA); }
+        else if (v === 4) { gx([[-18, top - 2], [0, top - 12], [18, top - 2], [12, top + 2], [0, top - 6], [-12, top + 2]], HA); }
+        else if (v === 5) { gx([[-6, top - 4], [6, top - 4], [6, top - 16], [-6, top - 16]], HA); sym([[-16, top - 4], [-20, top - 12], [-14, top]]); }
+        else if (v === 6) { gx([[-2, top - 4], [2, top - 4], [2, top - 24], [-2, top - 24]], HA); sym([[-14, top - 2], [-18, top - 12], [-10, top]]); }
+        else if (v === 7) { gx([[-5, top - 6], [5, top - 6], [0, top - 22]], HA); sym([[-14, top - 4], [-20, top - 14], [-10, top]]); }
+        else { gx([[-3, top - 6], [3, top - 6], [3, top - 26], [-3, top - 26]], HA); sym([[-12, top - 4], [-16, top - 16], [-8, top - 2]]); }
+        c.restore();
+      }
+      if (nsk && nsk.saber && opts.moveType && (opts.moveType === 'punch' || opts.moveType === 'kick')) {
+        const ext = opts.moveType === 'kick' ? 80 : 64, gxp = 30, gyp = -56 + cr;
+        c.save(); c.scale(facing, 1); c.lineCap = 'round';
+        const bx = gxp + 8, by = gyp - 6, L = ext;
+        c.globalAlpha = 0.35; c.fillStyle = '#4ade80'; c.beginPath(); c.moveTo(bx, by - 10); c.lineTo(bx + L, by - 7); c.lineTo(bx, by + 10); c.closePath(); c.fill();
+        c.globalAlpha = 1;
+        const bg = c.createLinearGradient(bx, 0, bx + L, 0); bg.addColorStop(0, '#bbf7d0'); bg.addColorStop(0.5, '#22c55e'); bg.addColorStop(1, '#166534');
+        c.fillStyle = bg; c.strokeStyle = '#0b0d16'; c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(bx, by - 6); c.lineTo(bx + L, by - 7); c.lineTo(bx, by + 6); c.closePath(); c.fill(); c.stroke();
+        c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.beginPath(); c.moveTo(bx + 2, by); c.lineTo(bx + L - 5, by - 6); c.stroke();
+        c.fillStyle = '#374151'; c.strokeStyle = '#0b0d16'; c.lineWidth = 1.5; c.fillRect(gxp - 4, gyp - 4, 10, 6); c.strokeRect(gxp - 4, gyp - 4, 10, 6);
+        c.fillStyle = '#facc15'; c.beginPath(); c.moveTo(bx - 2, by - 6); c.lineTo(bx + 3, by); c.lineTo(bx - 2, by + 6); c.lineTo(bx - 6, by); c.closePath(); c.fill(); c.stroke();
         c.restore();
       }
     };
@@ -9452,7 +9627,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
     document.getElementById('lib-close').onclick = () => { libModal.style.display = 'none'; };
 
     // Cửa sổ kiểm tra (chỉ để thử nghiệm): danh sách nhân vật & skin
-    window.SK_DEBUG = { FIGHTERS_DB, isUnlocked, CAMPAIGN };
+    window.SK_DEBUG = { FIGHTERS_DB, isUnlocked, CAMPAIGN, skinSelection, projCount: () => projectiles.length, p1Info: () => (p1 ? { skinIdx: p1.skinIdx, name: p1.data.skins[p1.skinIdx].name, ninja: !!p1.data.skins[p1.skinIdx].ninja, moveType: p1.moveType, cd: p1.cooldown, ext: !!p1.ext } : null) };
 
     // ----- Bảng chiến dịch -----
     const bCamp = document.getElementById('btn-camp'), campModal = document.getElementById('camp-modal');
@@ -9473,6 +9648,29 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
     document.getElementById('camp-close').onclick = () => { campModal.style.display = 'none'; };
 
     // ----- Skin theo chiến dịch -----
+    const hslHex = (hh, ss, ll) => {
+      hh = ((hh % 360) + 360) % 360; ss /= 100; ll /= 100;
+      const c = (1 - Math.abs(2 * ll - 1)) * ss, x = c * (1 - Math.abs((hh / 60) % 2 - 1)), m = ll - c / 2;
+      let r = 0, g = 0, b = 0;
+      if (hh < 60) { r = c; g = x; } else if (hh < 120) { r = x; g = c; } else if (hh < 180) { g = c; b = x; } else if (hh < 240) { g = x; b = c; } else if (hh < 300) { r = x; b = c; } else { r = c; b = x; }
+      const t = v => Math.round((v + m) * 255).toString(16).padStart(2, '0');
+      return '#' + t(r) + t(g) + t(b);
+    };
+    // Bố cục skin (đủ 10 skin cho mỗi nhân vật): 1-4 gốc, 5 Megaman Zero, 6-9 Noel, 10 Megaman X Ninja
+    for (const f of FIGHTERS_DB) {
+      if (!f.skins || !f.skins.length) continue;
+      const noel = f.skins.filter(sk => sk && sk.noel).sort((a, b) => a.tier - b.tier);
+      if (!noel.length) continue;
+      const real = f.skins.filter(sk => sk && !sk.noel && !sk.pad);
+      const pads = f.skins.filter(sk => sk && sk.pad);
+      const base = real.slice(0, 4);
+      while (base.length < 4) base.push(pads.shift() || Object.assign({}, f.skins[0], { name: 'Trống', pad: true }));
+      const idx = FIGHTERS_DB.indexOf(f), h = (idx * 137.508) % 360;
+      const zSkin = { name: 'Megaman Zero', coat: hslHex(h + 180, 78, 44), shirt: '#facc15', pants: '#111827', accent: hslHex(h + 60, 90, 60), hair: '#facc15', shoe: hslHex(h + 180, 75, 30), camp: 'sk_m', armorStyle: 'zero', saber: true, helmet: idx % 9 };
+      const nSkin = { name: 'Megaman X Ninja', coat: '#111827', shirt: '#1f2937', pants: '#0b0d16', accent: hslHex(h, 85, 55), hair: '#facc15', shoe: hslHex(h, 60, 30), camp: 'sk_b', armorStyle: 'ninja', ninja: true, helmet: idx % 9 };
+      f.skins = [...base, zSkin, ...noel, nSkin];
+      f.noelIdx = noel.map(sk => f.skins.indexOf(sk));
+    }
     const MAIN_OPEN = ['einstein', 'darwin', 'tesla', 'newton', 'hawking', 'pythagoras', 'curie', 'turing', 'galileo', 'ada', 'elon', 'zuckerberg'];
     for (const f of FIGHTERS_DB) {
       if (MAIN_OPEN.includes(f.id)) delete f.lock;
@@ -9483,15 +9681,15 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
       f.skins.forEach((sk, k) => {
         if (sk.noel || sk.camp) return;
         if (k === 2 || k === 3) sk.camp = 'sk_a';
-        else if (k === 6 || k === 7) sk.camp = 'sk_b';
+        else if (k === 9) sk.camp = 'sk_b';
       });
     }
     for (const f of FIGHTERS_DB) {
       const acc = (f.skins[0] && f.skins[0].accent) || '#facc15';
-      for (const [k, q] of [[2, 'sk_a'], [3, 'sk_a'], [6, 'sk_b'], [7, 'sk_b']]) {
+      for (const [k, q] of [[2, 'sk_a'], [3, 'sk_a']]) {
         const cur = f.skins[k];
         if (cur && (!cur.pad || cur.noel)) continue; // đã có skin riêng hoặc là skin Noel
-        f.skins[k] = { name: 'Biến Thể ' + (k + 1), coat: H.mix(acc, '#0f172a', 0.35), shirt: H.mix(acc, '#ffffff', 0.7), pants: '#1e293b', accent: acc, hair: (f.skins[0] && f.skins[0].hair) || '#334155', camp: q, gen: true };
+        f.skins[k] = { name: 'Biến Thể ' + (k + 1), coat: H.mix(acc, '#0f172a', 0.35), shirt: H.mix(acc, '#ffffff', 0.7), pants: '#1e293b', accent: acc, hair: (f.skins[0] && f.skins[0].hair) || '#334155', camp: q, energy: k === 3 };
       }
     }
     const _skinReq = skinReq;
@@ -9502,7 +9700,7 @@ else if (type === 'enigma') projectiles.push({ owner: this, x: opp.x, y: opp.y -
     };
     const campSkins = [['einstein', { name: 'Áo Lab Trắng', coat: '#f8fafc', shirt: '#e2e8f0', pants: '#334155', accent: '#22d3ee', hair: '#e5e7eb', camp: 'ch1' }],
                        ['tesla', { name: 'Mecha Đỏ', coat: '#7f1d1d', shirt: '#fecaca', pants: '#1f2937', accent: '#f87171', hair: '#1f2937', camp: 'ch3' }]];
-    for (const [id, sk] of campSkins) { const f = FIGHTERS_DB.find(x => x.id === id); if (!f) continue; const pad = f.skins.findIndex((k, i) => i < 4 && k.pad); if (pad >= 0) f.skins[pad] = sk; else f.skins.push(sk); }
+    for (const [id, sk] of campSkins) { const f = FIGHTERS_DB.find(x => x.id === id); if (!f) continue; const pad = f.skins.findIndex((k, i) => i < 4 && k.pad); if (pad >= 0) { f.skins[pad] = sk; if (pad === 3) sk.energy = true; } else { sk.energy = true; f.skins[3] = sk; } }
 
     // Cập nhật lại màn chọn
     // ----- Tự co giãn khung game để vừa mọi kích thước/tỷ lệ màn hình (không khuất nút) -----
